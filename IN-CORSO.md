@@ -17,4 +17,5 @@ Registro di coordinamento per chi lavora alla repo (Nicholas, Kael, Claude, Code
 | Chi | Area | Stato | Note |
 |---|---|---|---|
 | Kael | Hosting GitHub Pages + prima pubblicazione palestra | FATTO 2026-12-17 | Repo pubblica creata su ok di Nicholas; sito live https://akaoni97.github.io/sigillum/; playtest Nicholas ok (40 FPS gioco / 43 FPS mani / 20 ms) |
-| Kael | Mani: orientamento dorso, visibilità solo se rilevate, ottimizzazione tracciamento | FATTO 2026-12-17, playtest pendente | Pubblicato su ok di Nicholas; nuovi FPS e verso mani da verificare sul suo PC |
+| Kael | Mani: orientamento dorso, visibilità solo se rilevate, ottimizzazione tracciamento | FATTO 2026-12-17 | Video playtest Nicholas: FPS gioco 52–61, FPS mani 15, mano ancora palmo-verso-giocatore |
+| Kael | Correzione verso mano (dorso inequivocabile, manica su asse polso) + FPS mani (tolto freno invii) | FATTO 2026-12-17, playtest pendente | Pubblicato su ok di Nicholas; confronto atteso vs 52–61 FPS gioco / 15 FPS mani |

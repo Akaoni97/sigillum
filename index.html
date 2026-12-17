@@ -940,36 +940,40 @@ function buildHand(side){ // side: 'Right' | 'Left'
   var skinDark=mat({color:0xa9744c,roughness:.64});
   var padMat=mat({color:0xdda87f,roughness:.6});       // polpastrelli e palmo
   var nailMat=mat({color:0xe9d2ba,roughness:.32});     // unghie sul dorso (+Z)
-  var robe=mat({color:0x27355e,roughness:.82});
+  var robe=mat({color:0x27355e,roughness:.82,side:THREE.DoubleSide});
   var robeTrim=mat({color:0xd8a441,roughness:.4,metalness:.55});
-  var leather=mat({color:0x5d3d22,roughness:.85});
-  // polso + avambraccio + manica da mago (verso la camera, +Z e in basso)
-  var wristBridge=capsule(0.105,0.14,skin);
-  wristBridge.position.set(0,-0.1,0.1);wristBridge.rotation.x=Math.PI/2-0.5;wrist.add(wristBridge);
-  var forearm=new THREE.Group();forearm.position.set(0,-0.08,0.12);wrist.add(forearm);
-  var armMesh=capsule(0.115,0.5,skin);armMesh.position.set(0,-0.12,0.34);
-  armMesh.rotation.x=Math.PI/2-0.3;forearm.add(armMesh);
-  var sleeve=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.24,0.55,14,1,true),robe);
-  sleeve.position.set(0,-0.21,0.52);sleeve.rotation.x=Math.PI/2-0.3;forearm.add(sleeve);
-  var cuff=new THREE.Mesh(new THREE.TorusGeometry(0.168,0.027,10,22),robeTrim);
-  cuff.position.set(0,-0.13,0.34);cuff.rotation.x=0.3;forearm.add(cuff);
-  var bracer=new THREE.Mesh(new THREE.CylinderGeometry(0.138,0.152,0.3,14,1,true),leather);
-  bracer.position.set(0,-0.145,0.41);bracer.rotation.x=Math.PI/2-0.3;forearm.add(bracer);
+  var leather=mat({color:0x5d3d22,roughness:.85,side:THREE.DoubleSide});
+  // Avambraccio e manica su UN solo asse che parte dal polso: nel gruppo
+  // forearm il +Y locale va verso il gomito (in basso e verso la camera,
+  // +Z nel mondo), il -Z locale e il lato dorsale. Cosi polso, braccio,
+  // polsino e manica restano attaccati e concentrici, senza anelli liberi.
+  var forearm=new THREE.Group();
+  forearm.position.set(0,-0.04,0.03);forearm.rotation.x=1.92;wrist.add(forearm);
+  var wristBridge=capsule(0.104,0.14,skin);wristBridge.position.y=0.06;forearm.add(wristBridge);
+  var armMesh=capsule(0.114,0.44,skin);armMesh.position.y=0.32;forearm.add(armMesh);
+  var sleeve=new THREE.Mesh(new THREE.CylinderGeometry(0.205,0.15,0.54,16,1,true),robe);
+  sleeve.position.y=0.6;forearm.add(sleeve); // si allarga verso il gomito/camera
+  var cuff=new THREE.Mesh(new THREE.TorusGeometry(0.154,0.03,10,24),robeTrim);
+  cuff.rotation.x=Math.PI/2;cuff.position.y=0.34;forearm.add(cuff); // anello attorno al braccio
+  var bracer=new THREE.Mesh(new THREE.CylinderGeometry(0.172,0.16,0.22,16,1,true),leather);
+  bracer.position.y=0.53;forearm.add(bracer);
   var gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.045,0),
     mat({color:0x7dd3fc,emissive:0x2e9fd8,emissiveIntensity:1.5,flatShading:true}));
-  gem.position.set(0,0.01,0.37);forearm.add(gem);
+  gem.position.set(0,0.53,-0.175);forearm.add(gem); // sul dorso del bracciale
   // palmo: corpo affusolato, dorso (+Z) verso il giocatore
   var palm=new THREE.Group();wrist.add(palm);
   var palmBody=capsule(0.145,0.17,skin);palmBody.scale.set(1.02,1,0.4);
   palmBody.position.set(0,0.14,0);palm.add(palmBody);
   var palmHeel=ball(0.135,skin,1.02,0.88,0.42);palmHeel.position.set(0,-0.03,0);palm.add(palmHeel);
-  var palmBack=ball(0.13,skinLight,0.98,1.12,0.34);palmBack.position.set(0,0.15,0.028);palm.add(palmBack);
-  // lato palmo (-Z): eminenza tenar/ipotenar e incavo, visibili quando chiudi il pugno
-  var thenar=capsule(0.068,0.12,padMat);thenar.position.set(-s*0.102,0.055,-0.038);
-  thenar.rotation.z=s*0.45;thenar.scale.set(1,1,0.68);palm.add(thenar);
-  var hypothenar=capsule(0.052,0.1,padMat);hypothenar.position.set(s*0.108,0.05,-0.032);
-  hypothenar.rotation.z=-s*0.18;hypothenar.scale.set(1,1,0.65);palm.add(hypothenar);
-  var palmCup=ball(0.1,padMat,1.05,1.25,0.3);palmCup.position.set(0,0.15,-0.045);palm.add(palmCup);
+  // dorso (+Z, verso il giocatore): piastra chiara e rilevata, inequivocabile
+  var palmBack=ball(0.13,skinLight,0.98,1.12,0.4);palmBack.position.set(0,0.15,0.034);palm.add(palmBack);
+  // lato palmo (-Z, verso la torre): eminenze e incavo restano dietro la
+  // sagoma, si intravedono solo a pugno chiuso, mai dal lato del giocatore
+  var thenar=capsule(0.068,0.12,padMat);thenar.position.set(-s*0.102,0.055,-0.042);
+  thenar.rotation.z=s*0.45;thenar.scale.set(1,1,0.62);palm.add(thenar);
+  var hypothenar=capsule(0.052,0.1,padMat);hypothenar.position.set(s*0.108,0.05,-0.036);
+  hypothenar.rotation.z=-s*0.18;hypothenar.scale.set(1,1,0.6);palm.add(hypothenar);
+  var palmCup=ball(0.095,padMat,1.0,1.2,0.26);palmCup.position.set(0,0.15,-0.052);palm.add(palmCup);
   // dita: indice vicino al pollice (lato interno = -s), mignolo esterno;
   // basi ad arco naturale (medio piu alto, mignolo piu basso)
   var fingerDefs=[
@@ -981,11 +985,11 @@ function buildHand(side){ // side: 'Right' | 'Left'
   var fingers=[];
   fingerDefs.forEach(function(fd,fi){
     // nocca sul dorso + tendine che corre sul dorso della mano
-    var knuckle=ball(fd.r*1.28,skinLight,1,0.92,0.72);
-    knuckle.position.set(fd.x,fd.y,0.032);palm.add(knuckle);
-    var tendon=capsule(0.011,0.15,skinLight);
-    tendon.position.set(fd.x*0.82,0.17,0.06);tendon.rotation.z=s*(fi-1.5)*0.06;
-    tendon.scale.z=0.5;palm.add(tendon);
+    var knuckle=ball(fd.r*1.34,skinLight,1,0.94,0.8);
+    knuckle.position.set(fd.x,fd.y,0.042);palm.add(knuckle);
+    var tendon=capsule(0.013,0.16,skinLight);
+    tendon.position.set(fd.x*0.82,0.17,0.068);tendon.rotation.z=s*(fi-1.5)*0.06;
+    tendon.scale.z=0.55;palm.add(tendon);
     var base=new THREE.Group();base.position.set(fd.x,fd.y,-0.008);
     base.rotation.z=-s*(fi-1.5)*0.05; // apertura naturale verso l'esterno
     palm.add(base);
@@ -999,14 +1003,14 @@ function buildHand(side){ // side: 'Right' | 'Left'
       seg.position.y=segLen/2+r*0.35;seg.scale.z=0.86;
       joint.add(seg);
       if(si>0){ // nocca intermedia sul dorso
-        var kj=ball(r*1.14,skinLight,1,0.9,0.7);kj.position.set(0,0,r*0.3);joint.add(kj);
+        var kj=ball(r*1.18,skinLight,1,0.92,0.78);kj.position.set(0,0,r*0.42);joint.add(kj);
       }
-      // polpastrello sul lato palmo (-Z)
-      var pad=ball(r*0.82,padMat,0.92,1.25,0.55);
-      pad.position.set(0,segLen*0.58,-r*0.52);joint.add(pad);
-      if(si===2){ // unghia sul dorso (+Z) e punta arrotondata
-        var nail=ball(r*0.74,nailMat,0.88,1.28,0.36);
-        nail.position.set(0,segLen*0.8,r*0.6);joint.add(nail);
+      // polpastrello sul lato palmo (-Z), dentro la sagoma del dito
+      var pad=ball(r*0.8,padMat,0.9,1.22,0.5);
+      pad.position.set(0,segLen*0.58,-r*0.46);joint.add(pad);
+      if(si===2){ // unghia chiara e rilevata sul dorso (+Z): il segno del verso
+        var nail=ball(r*0.82,nailMat,0.95,1.38,0.52);
+        nail.position.set(0,segLen*0.78,r*0.8);joint.add(nail);
         var tip=ball(r*0.92,skinLight,0.95,1.05,0.85);
         tip.position.set(0,segLen+r*0.55,0);joint.add(tip);
       }
@@ -1034,11 +1038,11 @@ function buildHand(side){ // side: 'Right' | 'Left'
     var r=0.039*(1-si*0.14);
     var seg=capsule(r,segLen,si===2?skinLight:skin);
     seg.position.y=segLen/2+0.014;seg.scale.z=0.88;joint.add(seg);
-    var pad=ball(r*0.8,padMat,0.92,1.25,0.55);
-    pad.position.set(0,segLen*0.58,-r*0.52);joint.add(pad);
+    var pad=ball(r*0.78,padMat,0.9,1.22,0.5);
+    pad.position.set(0,segLen*0.58,-r*0.46);joint.add(pad);
     if(si===2){
-      var nail=ball(r*0.78,nailMat,0.9,1.25,0.36);
-      nail.position.set(0,segLen*0.8,r*0.6);joint.add(nail);
+      var nail=ball(r*0.85,nailMat,0.97,1.35,0.52);
+      nail.position.set(0,segLen*0.78,r*0.8);joint.add(nail);
       var tip=ball(r*0.92,skinLight,0.95,1.05,0.85);
       tip.position.set(0,segLen+r*0.5,0);joint.add(tip);
     }
@@ -1128,9 +1132,11 @@ function stepHandVisual(hand,dt,t){
   hand.fingers.forEach(function(f){
     f.curl=lerp(f.curl,f.targetCurl,clamp(fk,0,1));
     var c=f.curl;
-    f.joints[0].rotation.x=-c*1.5;
-    f.joints[1].rotation.x=-c*1.7;
-    f.joints[2].rotation.x=-c*1.0;
+    // piega totale contenuta: a pugno i polpastrelli si infilano nel palmo
+    // senza sbucare verso il giocatore (prima sembrava il palmo girato)
+    f.joints[0].rotation.x=-c*1.26;
+    f.joints[1].rotation.x=-c*1.48;
+    f.joints[2].rotation.x=-c*0.78;
   });
   var th=hand.thumb;th.curl=lerp(th.curl,th.targetCurl,clamp(fk,0,1));
   var ts=hand.side==='Right'?1:-1;
@@ -1844,7 +1850,9 @@ function initMediaPipe(){
   // GPU/CPU per il gioco, che e dove si perdevano gli FPS
   mpHands.setOptions({
     maxNumHands:2,modelComplexity:0,
-    minDetectionConfidence:0.5,minTrackingConfidence:0.5
+    // tracking piu permissivo: restare in inseguimento costa molto meno
+    // che ri-detectare il palmo da zero a ogni fotogramma incerto
+    minDetectionConfidence:0.5,minTrackingConfidence:0.4
   });
   mpHands.onResults(onHandResults);
   return true;
@@ -1854,7 +1862,9 @@ function requestCameraStream(){
   // vincoli solo "ideal": nessuna risoluzione/direzione esatta che possa
   // far fallire una webcam desktop con caratteristiche diverse
   return gum({
-    video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30},facingMode:{ideal:'user'}},
+    // 640x480 ma fino a 60 fps se la webcam li offre: piu fotogrammi veri
+    // = mano piu reattiva e niente attese a vuoto tra un invio e l'altro
+    video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:60,max:60},facingMode:{ideal:'user'}},
     audio:false
   }).catch(function(err){
     var name=err&&err.name;
@@ -1964,32 +1974,64 @@ function schedulePump(){
   if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(pumpTracking);
   else requestAnimationFrame(pumpTracking);
 }
+/* Ingresso ridotto per MediaPipe: il modello lavora comunque su immagini
+   piccole, dargli 384x288 (o meno se il PC fatica) taglia il costo di
+   upload e detection senza perdere i gesti a distanza di gioco. */
+var mpInputCanvas=null,mpInputCtx=null,mpInputW=384,mpLastSentTime=-1,mpAdaptAt=0;
+function trackingInput(video){
+  if(!mpInputCanvas){
+    mpInputCanvas=document.createElement('canvas');
+    mpInputCtx=mpInputCanvas.getContext('2d',{alpha:false});
+  }
+  var w=mpInputW,h=Math.round(mpInputW*(video.videoHeight/video.videoWidth));
+  if(mpInputCanvas.width!==w){mpInputCanvas.width=w;mpInputCanvas.height=h;}
+  mpInputCtx.drawImage(video,0,0,w,h);
+  return mpInputCanvas;
+}
+function adaptTrackingInput(inferMs){
+  // scala la risoluzione di ingresso sulla latenza reale, con isteresi:
+  // lenta -> piu piccola e veloce; veloce -> risale per precisione
+  var t=now();
+  if(t-mpAdaptAt<3000)return;
+  if(inferMs>46&&mpInputW>320){mpInputW=320;mpAdaptAt=t;}
+  else if(inferMs<20&&mpInputW<448){mpInputW=448;mpAdaptAt=t;}
+}
 function pumpTracking(){
   if(!state.trackingOn){mpPumpRunning=false;return;}
   schedulePump();
-  if(document.hidden||state.mode!=='camera')return; // col mouse il tracciamento riposa
+  trySendTracking();
+}
+function trySendTracking(){
+  if(!state.trackingOn||document.hidden||state.mode!=='camera')return;
   var video=$('camVideo');
-  if(video.readyState>=2&&video.videoWidth>0&&!mpBusy&&mpHands){
-    mpBusy=true;trackStats.lastSend=now();
-    var sent;
-    try{sent=mpHands.send({image:video});}
-    catch(e){sent=Promise.reject(e);}
-    Promise.resolve(sent).then(function(){
-      mpBusy=false;mpSendFails=0;
-    },function(err){
-      mpBusy=false;mpSendFails++;
-      if(mpSendFails>=3&&state.trackingOn){
-        state.trackingOn=false;
-        // istanza da buttare: al Riprova MediaPipe riparte pulito
-        try{if(mpHands&&mpHands.close)mpHands.close();}catch(e){}
-        mpHands=null;
-        var e2=(err instanceof Error)?err:new Error(String(err||'invio frame a MediaPipe fallito'));
-        if(!e2.phase)e2.phase='mediapipe-model';
-        if(!e2.name||e2.name==='Error')e2.name='MediaPipeModelError';
-        showCameraError(e2);
-      }
-    });
-  }
+  if(video.readyState<2||!video.videoWidth||mpBusy||!mpHands)return;
+  if(video.currentTime===mpLastSentTime)return; // stesso fotogramma: mai due volte
+  mpLastSentTime=video.currentTime;
+  mpBusy=true;trackStats.lastSend=now();
+  var sent;
+  try{sent=mpHands.send({image:trackingInput(video)});}
+  catch(e){sent=Promise.reject(e);}
+  Promise.resolve(sent).then(function(){
+    mpBusy=false;mpSendFails=0;
+    adaptTrackingInput(trackStats.latency);
+    // Appena finito, se la camera ha gia un fotogramma nuovo si invia
+    // SUBITO, senza aspettare il prossimo giro di requestVideoFrameCallback:
+    // aspettarlo dimezzava gli FPS mani (inferenza ~40ms + attesa del
+    // fotogramma successivo = un invio ogni due fotogrammi camera = 15).
+    trySendTracking();
+  },function(err){
+    mpBusy=false;mpSendFails++;
+    if(mpSendFails>=3&&state.trackingOn){
+      state.trackingOn=false;
+      // istanza da buttare: al Riprova MediaPipe riparte pulito
+      try{if(mpHands&&mpHands.close)mpHands.close();}catch(e){}
+      mpHands=null;
+      var e2=(err instanceof Error)?err:new Error(String(err||'invio frame a MediaPipe fallito'));
+      if(!e2.phase)e2.phase='mediapipe-model';
+      if(!e2.name||e2.name==='Error')e2.name='MediaPipeModelError';
+      showCameraError(e2);
+    }
+  });
 }
 function onHandResults(results){
   var t=now();
@@ -2052,7 +2094,9 @@ function applyLandmarks(hand,lm){
   // mano inclinata a destra sullo schermo = rotazione negativa in scena
   var dx=(1-lm[9].x)-(1-lm[0].x),dy=lm[9].y-lm[0].y;
   hand.targetRoll=clamp(-Math.atan2(dx,-dy),-1.1,1.1);
-  hand.targetPitch=clamp((my-0.55)*0.55,-0.35,0.45);
+  // inclinazione contenuta: il dorso resta sempre rivolto al giocatore,
+  // il palmo non si scopre mai verso la camera del gioco
+  hand.targetPitch=clamp((my-0.55)*0.4,-0.26,0.32);
   // dita vere: piega da landmark
   var curls=FINGERS.map(function(f){return fingerCurl(lm,f);});
   if(g.name==='pinch'){curls[0]=Math.max(curls[0],0.42);}
@@ -2079,7 +2123,7 @@ var camCtx=null,camLastDraw=0;
 function drawCamPreview(results){
   if(!state.previewOn)return;
   var t=now();
-  if(t-camLastDraw<66)return; // anteprima a ~15 fps: e una diagnosi, non il gioco
+  if(t-camLastDraw<100)return; // anteprima a ~10 fps: e una diagnosi, non il gioco
   camLastDraw=t;
   var canvas=$('camCanvas');
   if(!camCtx)camCtx=canvas.getContext('2d');
