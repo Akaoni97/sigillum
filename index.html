@@ -409,6 +409,62 @@ function thumbCurl(lm){
   var d=dist2d(lm[4],lm[17]),hs=Math.max(dist2d(lm[9],lm[0]),0.001);
   return clamp(1.15-(d/hs)*0.55,0,1);
 }
+/* ============ tracciamento preciso: filtro One Euro adattivo ============
+   Solo elaborazione A VALLE dei landmark: acquisizione webcam, vincoli,
+   ritmo degli invii a MediaPipe (33ms) e anteprime NON si toccano.
+   One Euro: la frequenza di taglio sale con la velocita' del segnale.
+   Mano ferma -> taglio basso, tremolio e jitter spariscono; mano veloce
+   -> taglio alto, segue senza ritardo elastico. Applicato a posizione
+   del palmo, componenti del quaternione del polso (con continuita' di
+   segno) e angolo di ogni falange. Tra un risultato MediaPipe e l'altro
+   stepHandVisual interpola e predice di pochi ms con la velocita'
+   stimata (tetto rigido: niente overshoot), cosi' il movimento resta
+   fluido a 60 FPS anche con le mani tracciate a ~26 FPS. */
+function OneEuro(minCutoff,beta,dCutoff){
+  this.minCutoff=minCutoff;this.beta=beta;this.dCutoff=dCutoff||1;
+  this.x=null;this.dx=0;this.t=0;
+}
+OneEuro.prototype.reset=function(){this.x=null;this.dx=0;this.t=0;};
+OneEuro.prototype._alpha=function(cutoff,dt){
+  var tau=1/(2*Math.PI*Math.max(cutoff,0.01));
+  return 1/(1+tau/dt);
+};
+OneEuro.prototype.filter=function(x,tMs){
+  if(this.x===null||tMs-this.t>700){this.x=x;this.dx=0;this.t=tMs;return x;}
+  var dt=clamp((tMs-this.t)/1000,0.001,0.25);this.t=tMs;
+  var dxRaw=(x-this.x)/dt;
+  this.dx=lerp(this.dx,dxRaw,this._alpha(this.dCutoff,dt));
+  var cutoff=this.minCutoff+this.beta*Math.abs(this.dx);
+  this.x=lerp(this.x,x,this._alpha(cutoff,dt));
+  return this.x;
+};
+/* Angoli articolari veri dai landmark 3D, clampati nel range umano:
+   niente iperextensioni impossibili, niente dita che si allungano (le
+   lunghezze delle falangi nel modello 3D sono costanti per costruzione).
+   Ritorna la piega normalizzata 0..1 di ogni articolazione. */
+function jointFlexion(a,b,c,maxDeg){
+  var bax=a.x-b.x,bay=a.y-b.y,baz=(a.z||0)-(b.z||0);
+  var bcx=c.x-b.x,bcy=c.y-b.y,bcz=(c.z||0)-(b.z||0);
+  var la=Math.sqrt(bax*bax+bay*bay+baz*baz),lc=Math.sqrt(bcx*bcx+bcy*bcy+bcz*bcz);
+  if(la<0.0001||lc<0.0001)return 0;
+  var cos=clamp((bax*bcx+bay*bcy+baz*bcz)/(la*lc),-1,1);
+  var flexion=180-Math.acos(cos)*180/Math.PI; // 0 = dritto
+  return clamp(flexion,0,maxDeg)/maxDeg;
+}
+function fingerJoints(lm,f){
+  return[
+    jointFlexion(lm[0],lm[f.mcp],lm[f.pip],85),   // nocca (MCP)
+    jointFlexion(lm[f.mcp],lm[f.pip],lm[f.dip],105), // falange media (PIP)
+    jointFlexion(lm[f.pip],lm[f.dip],lm[f.tip],75)   // falange distale (DIP)
+  ];
+}
+function thumbJoints(lm){
+  return[
+    jointFlexion(lm[0],lm[1],lm[2],55),  // base / metacarpo
+    jointFlexion(lm[1],lm[2],lm[3],80),  // falange prossimale
+    jointFlexion(lm[2],lm[3],lm[4],70)   // falange distale
+  ];
+}
 
 /* ============ Libro Magico: dati ============ */
 function svgIcon(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
@@ -588,28 +644,80 @@ function noiseHit(dur,f0,f1,vol,type,delay,q,attack){
   src.connect(f);f.connect(e.g);
   src.start(e.t,Math.random()*1.4);src.stop(e.t+dur+0.05);
 }
+/* --- linguaggio anime: shing metallici, scintille, fischi con vibrato ---
+   Sintesi WebAudio, nessun file esterno: parziali inarmoniche da lama,
+   whoosh taglienti a banda stretta, impatti secchi con sub e un'eco
+   breve dal riverbero gia' sul master. */
+function shing(base,dur,vol,delay){
+  if(!AC||!masterGain)return;
+  dur=dur||0.32;vol=vol||0.09;delay=delay||0;
+  var partials=[[1,1],[2.76,0.55],[5.4,0.3],[8.9,0.16]];
+  partials.forEach(function(pp){
+    tone(base*pp[0],base*pp[0]*0.995,dur,'sine',vol*pp[1],delay);
+  });
+  noiseHit(dur*0.7,base*1.6,base*3.4,vol*0.55,'bandpass',delay,7,0.004);
+}
+function sparkle(delay,count,vol){
+  var notes=[2637,3136,3951,4699,5274,6272];
+  for(var i=0;i<(count||4);i++)
+    tone(notes[(Math.random()*notes.length)|0],0,0.22,'sine',(vol||0.045),
+      (delay||0)+i*0.045+Math.random()*0.03);
+}
+function toneVib(f0,f1,dur,vol,delay,vibRate,vibDepth,type){
+  if(!AC||!masterGain)return;
+  var e=envNode(vol,0.02,dur,delay);
+  var o=AC.createOscillator();o.type=type||'sine';
+  o.frequency.setValueAtTime(Math.max(f0,1),e.t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),e.t+dur);
+  var lfo=AC.createOscillator();lfo.frequency.value=vibRate||6;
+  var lg=AC.createGain();lg.gain.value=vibDepth||f0*0.03;
+  lfo.connect(lg);lg.connect(o.frequency);
+  o.connect(e.g);o.start(e.t);lfo.start(e.t);
+  o.stop(e.t+dur+0.05);lfo.stop(e.t+dur+0.05);
+}
 /* --- carica crescente (Esplosione/Meteora) e ronzio Telecinesi --- */
 var chargeSound=null,teleSound=null;
 function startChargeSound(kind){
   if(!AC||!masterGain||chargeSound)return;
   var t=AC.currentTime;
-  var osc=AC.createOscillator();osc.type=kind==='meteora'?'sawtooth':'triangle';
+  var osc=AC.createOscillator();osc.type='sawtooth';
+  var harm=AC.createOscillator();harm.type='triangle';
   var sub=AC.createOscillator();sub.type='sine';
-  var f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=6;
+  var f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=7;
+  // vibrato da tensione anime: cresce con la carica (vedi update)
+  var vib=AC.createOscillator();vib.frequency.value=5.6;
+  var vibGain=AC.createGain();vibGain.gain.value=1.5;
+  vib.connect(vibGain);vibGain.connect(osc.frequency);
+  // sibilo d'aria che sale: la scia della carica
+  var noise=AC.createBufferSource();noise.buffer=sharedNoise();noise.loop=true;
+  var nf=AC.createBiquadFilter();nf.type='bandpass';nf.Q.value=2.4;
+  nf.frequency.value=420;
+  var ng=AC.createGain();ng.gain.setValueAtTime(0.0001,t);
+  ng.gain.exponentialRampToValueAtTime(0.012,t+0.15);
+  noise.connect(nf);nf.connect(ng);ng.connect(masterGain);
   var g=AC.createGain();g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(0.05,t+0.12);
-  osc.connect(f);sub.connect(f);f.connect(g);g.connect(masterGain);
-  osc.start(t);sub.start(t);
-  chargeSound={osc:osc,sub:sub,filter:f,gain:g,kind:kind};
+  g.gain.exponentialRampToValueAtTime(0.045,t+0.12);
+  osc.connect(f);harm.connect(f);sub.connect(f);f.connect(g);g.connect(masterGain);
+  osc.start(t);harm.start(t);sub.start(t);vib.start(t);noise.start(t);
+  chargeSound={osc:osc,harm:harm,sub:sub,filter:f,gain:g,kind:kind,
+    vib:vib,vibGain:vibGain,noise:noise,noiseFilter:nf,noiseGain:ng};
 }
 function updateChargeSound(level){
   if(!chargeSound||!AC)return;
-  var t=AC.currentTime,base=chargeSound.kind==='meteora'?52:82;
-  var freq=base+level*(chargeSound.kind==='meteora'?150:330);
-  chargeSound.osc.frequency.setTargetAtTime(freq,t,0.05);
-  chargeSound.sub.frequency.setTargetAtTime(freq/2,t,0.05);
-  chargeSound.filter.frequency.setTargetAtTime(240+level*2400,t,0.05);
-  chargeSound.gain.gain.setTargetAtTime(0.035+level*0.075,t,0.06);
+  var t=AC.currentTime;
+  // riser esponenziale: il tono sale sempre piu' in fretta, come negli anime
+  var base=chargeSound.kind==='meteora'?72:150;
+  var octaves=chargeSound.kind==='meteora'?1.55:2.15;
+  var freq=base*Math.pow(2,level*octaves);
+  chargeSound.osc.frequency.setTargetAtTime(freq,t,0.045);
+  chargeSound.harm.frequency.setTargetAtTime(freq*2.02,t,0.045);
+  chargeSound.sub.frequency.setTargetAtTime(freq/2,t,0.045);
+  chargeSound.vib.frequency.setTargetAtTime(5.6+level*4.5,t,0.08);
+  chargeSound.vibGain.gain.setTargetAtTime(freq*(0.004+level*0.022),t,0.08);
+  chargeSound.filter.frequency.setTargetAtTime(300+level*level*3900,t,0.05);
+  chargeSound.noiseFilter.frequency.setTargetAtTime(420+level*level*4800,t,0.05);
+  chargeSound.noiseGain.gain.setTargetAtTime(0.01+level*0.05,t,0.06);
+  chargeSound.gain.gain.setTargetAtTime(0.03+level*0.062,t,0.06);
 }
 function stopChargeSound(){
   if(!chargeSound)return;
@@ -617,22 +725,31 @@ function stopChargeSound(){
   if(!AC)return;
   var t=AC.currentTime;
   c.gain.gain.cancelScheduledValues(t);
-  c.gain.gain.setTargetAtTime(0.0001,t,0.03);
-  try{c.osc.stop(t+0.18);c.sub.stop(t+0.18);}catch(e){}
+  c.gain.gain.setTargetAtTime(0.0001,t,0.025);
+  c.noiseGain.gain.cancelScheduledValues(t);
+  c.noiseGain.gain.setTargetAtTime(0.0001,t,0.025);
+  try{c.osc.stop(t+0.16);c.harm.stop(t+0.16);c.sub.stop(t+0.16);
+      c.vib.stop(t+0.16);c.noise.stop(t+0.16);}catch(e){}
 }
 function startTeleSound(){
   if(!AC||!masterGain||teleSound)return;
   var t=AC.currentTime;
   var osc=AC.createOscillator();osc.type='sine';osc.frequency.value=196;
   var osc2=AC.createOscillator();osc2.type='triangle';osc2.frequency.value=294;
+  var shimmer=AC.createOscillator();shimmer.type='sine';shimmer.frequency.value=1175;
   var lfo=AC.createOscillator();lfo.frequency.value=7.5;
   var lfoGain=AC.createGain();lfoGain.gain.value=26;
-  lfo.connect(lfoGain);lfoGain.connect(osc.frequency);
+  lfo.connect(lfoGain);lfoGain.connect(osc.frequency);lfoGain.connect(osc2.frequency);
   var g=AC.createGain();g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(0.055,t+0.14);
-  osc.connect(g);osc2.connect(g);g.connect(masterGain);
-  osc.start(t);osc2.start(t);lfo.start(t);
-  teleSound={osc:osc,osc2:osc2,lfo:lfo,gain:g};
+  g.gain.exponentialRampToValueAtTime(0.05,t+0.14);
+  // tremolo lento: l'hum "respira" come un campo di forza anime
+  var trem=AC.createOscillator();trem.frequency.value=4.3;
+  var tremGain=AC.createGain();tremGain.gain.value=0.018;
+  trem.connect(tremGain);tremGain.connect(g.gain);
+  var sg=AC.createGain();sg.gain.value=0.16;
+  osc.connect(g);osc2.connect(g);shimmer.connect(sg);sg.connect(g);g.connect(masterGain);
+  osc.start(t);osc2.start(t);shimmer.start(t);lfo.start(t);trem.start(t);
+  teleSound={osc:osc,osc2:osc2,shimmer:shimmer,lfo:lfo,trem:trem,gain:g};
 }
 function stopTeleSound(){
   if(!teleSound)return;
@@ -641,116 +758,141 @@ function stopTeleSound(){
   var t=AC.currentTime;
   s.gain.gain.cancelScheduledValues(t);
   s.gain.gain.setTargetAtTime(0.0001,t,0.04);
-  try{s.osc.stop(t+0.22);s.osc2.stop(t+0.22);s.lfo.stop(t+0.22);}catch(e){}
+  try{s.osc.stop(t+0.22);s.osc2.stop(t+0.22);s.shimmer.stop(t+0.22);
+      s.lfo.stop(t+0.22);s.trem.stop(t+0.22);}catch(e){}
 }
 var lastStoneAt=0;
 var sfx={
-  /* boato grosso: schiocco + corpo che crolla + sub + coda di macerie */
+  /* impatto anime: schiocco secco + corpo che crolla + sub profondo */
   boom:function(p){
     p=clamp(p||0.8,0.15,1.2);
-    noiseHit(0.09,6500,2500,0.34*p,'highpass');
-    noiseHit(0.75,1050,75,0.62*p,'lowpass');
-    tone(118,29,0.85,'sine',0.55*p);
-    tone(59,26,1.05,'sine',0.34*p,0.02);
-    noiseHit(1.1,210,55,0.3*p,'lowpass',0.05);
+    noiseHit(0.07,7800,2600,0.36*p,'highpass');
+    noiseHit(0.16,2600,700,0.3*p,'bandpass',0,1.1,0.004);
+    noiseHit(0.75,1050,72,0.6*p,'lowpass');
+    tone(124,28,0.85,'sine',0.55*p);
+    tone(58,25,1.05,'sine',0.34*p,0.02);
+    noiseHit(1.1,210,55,0.28*p,'lowpass',0.05);
+    sparkle(0.03,3,0.03*p);
   },
-  castBlast:function(p){ // rilascio Esplosione: spinta in avanti
-    noiseHit(0.4,420,2400,0.3,'bandpass',0,1.4,0.05);
-    tone(210+320*p,760+520*p,0.32,'triangle',0.13);
-    noiseHit(0.22,3800,1200,0.16,'highpass',0.03);
+  castBlast:function(p){ // rilascio Esplosione: whoosh tagliente + spinta
+    p=clamp(p||0.7,0.1,1);
+    noiseHit(0.34,380,3400,0.34,'bandpass',0,1.7,0.035);
+    noiseHit(0.2,5200,1500,0.18,'highpass',0.05);
+    toneVib(240+340*p,900+650*p,0.3,0.12,0,9,26,'triangle');
+    tone(150,52,0.34,'sine',0.3*p,0.02);
+    shing(1560,0.22,0.045,0.04);
   },
   fireCast:function(){
-    noiseHit(0.65,300,1500,0.4,'bandpass',0,0.9,0.09);
-    noiseHit(0.5,2400,700,0.2,'lowpass',0.04);
-    for(var i=0;i<6;i++)noiseHit(0.05,3200,1800,0.1,'highpass',0.05+i*0.07+Math.random()*0.04);
-    tone(96,44,0.55,'sine',0.3);
+    noiseHit(0.6,300,1900,0.4,'bandpass',0,0.9,0.07);
+    noiseHit(0.5,2600,650,0.2,'lowpass',0.04);
+    for(var i=0;i<7;i++)noiseHit(0.045,3600,1700,0.1,'highpass',0.04+i*0.06+Math.random()*0.04);
+    toneVib(180,64,0.55,0.16,0,7,9,'sawtooth');
+    tone(96,42,0.55,'sine',0.3);
   },
   sferaCast:function(){
-    tone(330,990,0.42,'sine',0.16);
-    tone(495,1485,0.42,'triangle',0.08,0.03);
-    noiseHit(0.45,900,2600,0.16,'bandpass',0,3,0.07);
+    toneVib(330,1180,0.44,0.15,0,11,34,'sine');
+    tone(495,1760,0.44,'triangle',0.08,0.03);
+    noiseHit(0.45,900,3200,0.16,'bandpass',0,3.2,0.06);
+    shing(2093,0.3,0.05,0.06);
+    sparkle(0.1,4,0.04);
   },
-  /* fulmine: crepitio di scariche + strappo + tuono corto */
+  /* fulmine anime: crack secco + shing elettrico + tuono corto */
   zap:function(){
+    noiseHit(0.05,9000,3800,0.38,'highpass');
     for(var i=0;i<5;i++)
-      noiseHit(0.055,7200,3400,0.3-i*0.04,'highpass',i*0.035+Math.random()*0.02);
-    tone(1650,140,0.24,'sawtooth',0.11);
-    noiseHit(0.5,900,90,0.34,'lowpass',0.03);
-    tone(84,36,0.45,'sine',0.3,0.02);
+      noiseHit(0.05,7600,3200,0.26-i*0.04,'highpass',0.02+i*0.033+Math.random()*0.018);
+    shing(2637,0.3,0.085,0.01);
+    tone(1900,130,0.22,'sawtooth',0.1);
+    noiseHit(0.5,950,85,0.34,'lowpass',0.03);
+    tone(84,34,0.45,'sine',0.3,0.02);
+    sparkle(0.05,5,0.05);
   },
-  blade:function(){
-    noiseHit(0.3,5200,900,0.3,'bandpass',0,2.2,0.02);
-    tone(2480,1560,0.34,'triangle',0.1);
-    tone(3720,2340,0.22,'sine',0.06,0.02);
+  blade:function(){ // taglio: whoosh a lama + shing lungo
+    noiseHit(0.26,6400,850,0.32,'bandpass',0,2.6,0.012);
+    shing(1975,0.46,0.1,0.015);
+    tone(2960,1760,0.3,'triangle',0.06,0.02);
   },
   shuriken:function(){
-    noiseHit(0.2,4200,7600,0.14,'bandpass',0,4,0.015);
-    tone(2960,4180,0.16,'triangle',0.055);
+    noiseHit(0.18,4600,8600,0.15,'bandpass',0,4.5,0.01);
+    shing(3136,0.2,0.055,0);
   },
-  /* vento: soffio che gonfia e passa */
+  /* vento anime: lama d'aria che fischia passando */
   wind:function(){
-    noiseHit(0.85,320,1450,0.42,'bandpass',0,1.1,0.22);
-    noiseHit(0.7,1300,380,0.3,'bandpass',0.16,1.3,0.18);
-    noiseHit(0.9,520,180,0.18,'lowpass',0.05,0.7,0.25);
+    noiseHit(0.55,420,2600,0.4,'bandpass',0,1.9,0.1);
+    noiseHit(0.6,2400,340,0.34,'bandpass',0.14,1.7,0.08);
+    noiseHit(0.85,520,170,0.16,'lowpass',0.05,0.7,0.2);
+    shing(1318,0.34,0.04,0.08);
   },
   whoosh:function(){sfx.wind();},
-  /* ghiaccio: cristalli acuti che si formano */
+  /* ghiaccio anime: shing cristallino + crepe che si propagano */
   freeze:function(){
+    shing(2349,0.55,0.09,0);
     var notes=[1568,2093,2637,3136,4186];
     notes.forEach(function(n,i){
-      tone(n,n*1.005,0.55,'sine',0.09,i*0.055);
-      tone(n*2,n*2,0.3,'sine',0.028,i*0.055);
+      tone(n,n*1.004,0.55,'sine',0.085,i*0.05);
+      tone(n*2,n*2,0.3,'sine',0.026,i*0.05);
     });
-    noiseHit(0.5,6800,9200,0.1,'highpass',0,0.7,0.06);
-    tone(523,784,0.4,'triangle',0.05);
+    for(var i=0;i<6;i++)
+      noiseHit(0.04,7200,9800,0.09,'highpass',0.05+i*0.07+Math.random()*0.04);
+    noiseHit(0.5,6800,9400,0.1,'highpass',0,0.7,0.05);
+    sparkle(0.12,5,0.045);
   },
   shatter:function(){
-    noiseHit(0.32,4600,7200,0.26,'highpass');
-    [2349,3136,3951].forEach(function(n,i){tone(n,n*0.82,0.28,'sine',0.07,i*0.03);});
+    noiseHit(0.3,5000,7600,0.26,'highpass');
+    shing(2637,0.34,0.07,0.01);
+    [2349,3136,3951].forEach(function(n,i){tone(n,n*0.8,0.28,'sine',0.07,i*0.03);});
+    sparkle(0.03,4,0.04);
   },
-  /* cristallo colpito: campanella luminosa */
+  /* cristallo colpito: sparkle luminoso a cascata */
   crystal:function(){
-    tone(1760,1752,0.9,'sine',0.17);
+    tone(1760,1752,0.9,'sine',0.16);
     tone(2637,2620,0.65,'sine',0.1,0.015);
-    tone(3520,3480,0.45,'sine',0.06,0.03);
-    noiseHit(0.24,5800,8400,0.12,'highpass');
+    shing(3520,0.5,0.06,0.02);
+    sparkle(0.02,6,0.055);
+    noiseHit(0.22,6200,8800,0.11,'highpass');
   },
-  /* sigillo corretto: tocco runico che sale di grado in grado */
+  /* sigillo corretto: tocco secco + shing che sale di grado in grado */
   seal:function(n){
-    var scale=[523.25,587.33,659.25,783.99,880];
+    var scale=[659.25,783.99,880,1046.5,1318.5];
     var f=scale[clamp(n,0,scale.length-1)];
-    tone(f,f,0.42,'sine',0.16);
-    tone(f*2,f*2,0.26,'sine',0.06);
-    tone(f*3,f*3,0.14,'triangle',0.03);
-    noiseHit(0.07,5200,6800,0.05,'highpass');
+    noiseHit(0.035,3400,5200,0.12,'bandpass',0,2.2,0.003);
+    tone(f,f,0.4,'sine',0.14,0.008);
+    shing(f*2,0.3,0.055,0.01);
+    sparkle(0.03,2,0.03);
   },
   sealError:function(){
-    tone(196,147,0.2,'triangle',0.1);
-    noiseHit(0.12,700,300,0.08,'lowpass');
+    tone(220,155,0.18,'square',0.05);
+    noiseHit(0.1,760,320,0.08,'lowpass');
   },
-  /* tecnica completata: accordo che si apre */
+  /* tecnica completata: sting eroico breve, ottoni sintetizzati + shing */
   ready:function(){
-    [523.25,659.25,783.99,1046.5].forEach(function(f,i){
-      tone(f,f,0.85,'sine',0.13,i*0.09);
-      tone(f*2,f*2,0.5,'triangle',0.04,i*0.09);
+    [392,523.25,659.25,783.99].forEach(function(f,i){
+      tone(f,f,0.62,'sawtooth',0.055,i*0.055);
+      tone(f*2,f*2,0.5,'triangle',0.05,i*0.055);
     });
-    noiseHit(0.6,4800,8200,0.07,'highpass',0.1,0.7,0.12);
+    tone(1046.5,1046.5,0.85,'sine',0.13,0.16);
+    shing(2093,0.55,0.08,0.16);
+    noiseHit(0.5,4600,8600,0.07,'highpass',0.12,0.7,0.1);
+    sparkle(0.2,6,0.05);
+    tone(98,49,0.6,'sine',0.22,0.05);
   },
   grab:function(){
-    tone(262,392,0.22,'sine',0.12);
-    tone(523,784,0.3,'triangle',0.06,0.05);
+    shing(1568,0.3,0.06,0);
+    toneVib(262,523,0.26,0.11,0,8,10,'sine');
     startTeleSound();
   },
   throwIt:function(){
     stopTeleSound();
-    noiseHit(0.38,1500,420,0.26,'bandpass',0,1.6,0.03);
-    tone(392,196,0.3,'sine',0.08);
+    noiseHit(0.34,1900,380,0.28,'bandpass',0,1.8,0.025);
+    shing(1175,0.26,0.045,0.02);
+    tone(440,196,0.3,'sine',0.08);
   },
-  /* meteora in arrivo: fischio che scende e rimbombo che cresce */
+  /* meteora: fischio in caduta con vibrato + rimbombo che cresce */
   meteorIncoming:function(){
-    tone(880,110,0.78,'sine',0.1);
-    noiseHit(0.82,2600,240,0.4,'bandpass',0,1.2,0.3);
-    noiseHit(0.85,420,70,0.36,'lowpass',0.08,0.7,0.35);
+    toneVib(1560,105,0.8,0.11,0,13,60,'sine');
+    noiseHit(0.82,3000,220,0.42,'bandpass',0,1.3,0.28);
+    noiseHit(0.85,440,66,0.38,'lowpass',0.08,0.7,0.33);
+    for(var i=0;i<5;i++)noiseHit(0.05,3000,1500,0.09,'highpass',0.3+i*0.1);
   },
   /* muro di terra / crollo: rimbombo e macerie */
   rumble:function(){
@@ -770,13 +912,15 @@ var sfx={
     noiseHit(0.16,760,190,clamp(vol,0.04,0.3),'lowpass');
     tone(92,48,0.16,'sine',clamp(vol*0.7,0.03,0.2));
   },
-  /* Scontro dei Palmi: onda grave che parte dalle mani */
+  /* Scontro dei Palmi anime: clap d'urto secco + anello + sub che parte */
   palmClash:function(){
-    noiseHit(0.1,5200,2100,0.3,'highpass');
-    noiseHit(0.62,1700,130,0.55,'bandpass',0,0.9,0.015);
-    tone(196,36,0.8,'sine',0.6);
-    tone(880,1318,0.4,'triangle',0.12,0.02);
-    tone(1760,2637,0.3,'sine',0.05,0.04);
+    noiseHit(0.045,2400,1500,0.5,'bandpass',0,1.4,0.003); // il battito
+    noiseHit(0.08,7200,2400,0.3,'highpass');
+    shing(1760,0.42,0.085,0.01);
+    noiseHit(0.6,1800,120,0.52,'bandpass',0.01,0.9,0.012);
+    tone(196,34,0.82,'sine',0.6);
+    toneVib(880,1568,0.4,0.11,0.02,10,40,'triangle');
+    sparkle(0.04,5,0.045);
   }
 };
 
@@ -1067,6 +1211,8 @@ function shatterBlock(b){
   sfx.shatter();
 }
 var _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_q=new THREE.Quaternion();
+var _pred=new THREE.Vector3(),_axis=new THREE.Vector3();
+var _predQ=new THREE.Quaternion(),_rawQ=new THREE.Quaternion(),_deltaQ=new THREE.Quaternion(),_invQ=new THREE.Quaternion();
 var _euler=new THREE.Euler();
 var _forearmAxis=new THREE.Vector3(0,-0.342,0.94).normalize();
 var _lmP0=new THREE.Vector3(),_lmP5=new THREE.Vector3(),_lmP9=new THREE.Vector3(),_lmP17=new THREE.Vector3();
@@ -1272,24 +1418,77 @@ function stepParticles(dt){
    Mano destra: pollice sul lato interno (-X). Sinistra speculare: +X.
    Le mani compaiono a schermo SOLO quando la webcam le vede davvero
    (in modalita mouse compare solo la destra, che segue il mouse). */
+var _capsuleCache={},_ballCache={};
 function capsule(r,len,material){
-  var m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,4,10),material);
+  var key=r.toFixed(3)+'_'+len.toFixed(3);
+  if(!_capsuleCache[key])_capsuleCache[key]=new THREE.CapsuleGeometry(r,len,4,10);
+  var m=new THREE.Mesh(_capsuleCache[key],material);
   m.castShadow=false;return m; // niente ombre per le mani: costano e non si vedono
 }
 function ball(r,material,sx,sy,sz){
-  var m=new THREE.Mesh(new THREE.SphereGeometry(r,14,11),material);
+  var key=r.toFixed(3);
+  if(!_ballCache[key])_ballCache[key]=new THREE.SphereGeometry(r,14,11);
+  var m=new THREE.Mesh(_ballCache[key],material);
   m.scale.set(sx||1,sy||1,sz||1);m.castShadow=false;return m;
+}
+/* Pelle umana economica: texture procedurale (pori, macchie calde, linee
+   fini) usata come mappa e bump, piu' un fresnel caldo iniettato nello
+   shader che finge la subsurface scattering ai bordi controluce.
+   Niente asset esterni, costo quasi zero sulla scheda integrata. */
+var _skinTex=null;
+function skinTexture(){
+  if(_skinTex)return _skinTex;
+  _skinTex=canvasTexture(256,256,function(g,w,h){
+    g.fillStyle='#f6e9dc';g.fillRect(0,0,w,h);
+    for(var i=0;i<90;i++){ // variazione calda a chiazze morbide
+      var x=Math.random()*w,y=Math.random()*h,r=14+Math.random()*44;
+      var grad=g.createRadialGradient(x,y,0,x,y,r);
+      var warm=Math.random()<0.6?'214,150,110':'238,196,160';
+      grad.addColorStop(0,'rgba('+warm+',0.20)');
+      grad.addColorStop(1,'rgba('+warm+',0)');
+      g.fillStyle=grad;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+    }
+    for(var j=0;j<5200;j++){ // pori
+      g.fillStyle='rgba(150,95,70,'+(0.10+Math.random()*0.2)+')';
+      g.fillRect(Math.random()*w,Math.random()*h,1.3,1.3);
+    }
+    g.strokeStyle='rgba(170,115,85,0.16)';g.lineWidth=1;
+    for(var k=0;k<130;k++){ // micro-linee della pelle
+      var lx=Math.random()*w,ly=Math.random()*h,la=Math.random()*Math.PI;
+      g.beginPath();g.moveTo(lx,ly);
+      g.lineTo(lx+Math.cos(la)*(6+Math.random()*14),ly+Math.sin(la)*(6+Math.random()*14));
+      g.stroke();
+    }
+  });
+  _skinTex.repeat.set(2,2);
+  return _skinTex;
+}
+function skinMaterial(color,roughness,sss){
+  var m=new THREE.MeshStandardMaterial({color:color,roughness:roughness||0.62,
+    map:skinTexture(),bumpMap:skinTexture(),bumpScale:0.12});
+  m.onBeforeCompile=function(shader){
+    shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n'+
+      'float sssFres=pow(1.0-max(dot(normalize(normal),normalize(vViewPosition)),0.0),3.0);\n'+
+      'totalEmissiveRadiance+=vec3(0.45,0.16,0.07)*sssFres*'+(sss||0.16).toFixed(3)+';');
+  };
+  m.customProgramCacheKey=function(){return 'skin-sss';};
+  return m;
 }
 function buildHand(side){ // side: 'Right' | 'Left'
   var s=side==='Right'?1:-1;              // +1 destra (sta a destra), -1 sinistra
   var root=new THREE.Group();             // posizione nel mondo
   var wrist=new THREE.Group();            // rotazione (roll/pitch)
   root.add(wrist);
-  var skin=mat({color:0xc98e66,roughness:.58});
-  var skinLight=mat({color:0xd9a678,roughness:.55});
-  var skinDark=mat({color:0xa9744c,roughness:.64});
-  var padMat=mat({color:0xdda87f,roughness:.6});       // polpastrelli e palmo
-  var nailMat=mat({color:0xe9d2ba,roughness:.32});     // unghie sul dorso (+Z)
+  var skin=skinMaterial(0xc98d64,.6,.15);              // dorso: caldo, abbronzato
+  var skinLight=skinMaterial(0xd49c72,.57,.17);
+  var skinDark=skinMaterial(0xb07a52,.66,.1);          // pieghe e ombre anatomiche
+  var padMat=skinMaterial(0xe8b98d,.58,.22);           // palmo e polpastrelli: piu' chiari
+  var rosyMat=skinMaterial(0xd99771,.55,.24);          // nocche e punte: leggermente rosate
+  var nailMat=mat({color:0xe7b3a0,roughness:.28});     // unghie rosate sul dorso (+Z)
+  var nailTipMat=mat({color:0xf3e3d3,roughness:.35});  // bordo libero dell'unghia
+  var veinMat=mat({color:0x9a7a5e,roughness:.7,transparent:true,opacity:.5});      // vene dorsali appena accennate
   var robe=mat({color:0x27355e,roughness:.82,side:THREE.DoubleSide});
   var robeTrim=mat({color:0xd8a441,roughness:.4,metalness:.55});
   var leather=mat({color:0x5d3d22,roughness:.85,side:THREE.DoubleSide});
@@ -1316,32 +1515,61 @@ function buildHand(side){ // side: 'Right' | 'Left'
   var gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.045,0),
     mat({color:0x7dd3fc,emissive:0x2e9fd8,emissiveIntensity:1.5,flatShading:true}));
   gem.position.set(0,0.53,-0.175);forearm.add(gem); // sul dorso del bracciale
-  // palmo: corpo affusolato, dorso (+Z) verso il giocatore
+  // palmo anatomico: dorso (+Z, verso il giocatore) caldo e rilevato,
+  // lato palmo (-Z) piu' chiaro con eminenze, incavo e linee della mano.
+  // Il verso resta quello corretto: dorso a te, palmo alla torre.
   var palm=new THREE.Group();wrist.add(palm);
-  var palmBody=capsule(0.145,0.17,skin);palmBody.scale.set(1.02,1,0.4);
+  var palmBody=capsule(0.145,0.17,skin);palmBody.scale.set(1.04,1,0.4);
   palmBody.position.set(0,0.14,0);palm.add(palmBody);
-  var palmHeel=ball(0.135,skin,1.02,0.88,0.42);palmHeel.position.set(0,-0.03,0);palm.add(palmHeel);
-  // dorso (+Z, verso il giocatore): piastra chiara e rilevata, inequivocabile
-  var palmBack=ball(0.13,skinLight,0.98,1.12,0.4);palmBack.position.set(0,0.15,0.034);palm.add(palmBack);
-  // lato palmo (-Z, verso la torre): eminenze e incavo restano dietro la
-  // sagoma, si intravedono solo a pugno chiuso, mai dal lato del giocatore
-  var thenar=capsule(0.068,0.12,padMat);thenar.position.set(-s*0.102,0.055,-0.042);
-  thenar.rotation.z=s*0.45;thenar.scale.set(1,1,0.62);palm.add(thenar);
-  var hypothenar=capsule(0.052,0.1,padMat);hypothenar.position.set(s*0.108,0.05,-0.036);
-  hypothenar.rotation.z=-s*0.18;hypothenar.scale.set(1,1,0.6);palm.add(hypothenar);
-  var palmCup=ball(0.095,padMat,1.0,1.2,0.26);palmCup.position.set(0,0.15,-0.052);palm.add(palmCup);
+  var palmHeel=ball(0.135,skin,1.04,0.9,0.44);palmHeel.position.set(0,-0.03,0);palm.add(palmHeel);
+  var wristNarrow=ball(0.105,skin,1.02,0.95,0.52);wristNarrow.position.set(0,-0.115,0);palm.add(wristNarrow);
+  var palmBack=ball(0.13,skinLight,1.0,1.14,0.42);palmBack.position.set(0,0.15,0.026);palm.add(palmBack);
+  // eminenza tenar (base pollice) e ipotenar (lato mignolo), sul lato palmo
+  var thenar=capsule(0.072,0.13,padMat);thenar.position.set(-s*0.1,0.045,-0.045);
+  thenar.rotation.z=s*0.5;thenar.scale.set(1,1,0.66);palm.add(thenar);
+  var hypothenar=capsule(0.054,0.11,padMat);hypothenar.position.set(s*0.107,0.045,-0.04);
+  hypothenar.rotation.z=-s*0.16;hypothenar.scale.set(1,1,0.64);palm.add(hypothenar);
+  var palmPad=ball(0.115,padMat,1.02,1.28,0.3);palmPad.position.set(0,0.16,-0.048);palm.add(palmPad);
+  var fingerPadRow=ball(0.1,padMat,1.28,0.52,0.34);fingerPadRow.position.set(0,0.3,-0.04);palm.add(fingerPadRow);
+  // linee del palmo: cuore, testa e vita (archi sottili sul lato -Z)
+  [[0.245,0.9,0.02],[0.155,0.84,-0.06]].forEach(function(ln){
+    var crease=capsule(0.0055,0.17,skinDark);
+    crease.position.set(0,ln[0],-0.082);crease.rotation.z=Math.PI/2+s*ln[2];
+    crease.scale.z=0.5;palm.add(crease);
+  });
+  var lifeLine=new THREE.Mesh(new THREE.TorusGeometry(0.105,0.0055,6,22,2.1),skinDark);
+  lifeLine.position.set(-s*0.045,0.1,-0.082);lifeLine.rotation.z=s>0?2.35:-1.15;
+  lifeLine.scale.set(1,1.25,0.5);palm.add(lifeLine);
+  // pieghe del polso
+  [-0.085,-0.125].forEach(function(wy){
+    var wc=new THREE.Mesh(new THREE.TorusGeometry(0.098,0.006,6,20),skinDark);
+    wc.rotation.x=Math.PI/2;wc.position.set(0,wy,0);wc.scale.set(1.05,0.58,1);palm.add(wc);
+  });
+  // vene e tendini sul dorso: sottili, appena sotto la pelle
+  [[-0.055,0.1,0.24],[0.01,0.06,0.3],[0.065,0.12,0.2]].forEach(function(vn){
+    var vein=capsule(0.0055,vn[2],veinMat);
+    vein.position.set(s*vn[0],0.16,vn[1]*0.62);vein.rotation.z=s*(vn[0]*1.6);
+    vein.scale.z=0.45;palm.add(vein);
+  });
+  // membrane tra le dita (webs): niente vuoti da manichino alla base
+  [-0.0725,0,0.0695].forEach(function(wx){
+    var web=ball(0.045,skin,1.15,1.35,0.42);
+    web.position.set(s*wx,0.3,-0.012);palm.add(web);
+  });
   // dita: indice vicino al pollice (lato interno = -s), mignolo esterno;
   // basi ad arco naturale (medio piu alto, mignolo piu basso)
+  // proporzioni umane: medio piu' lungo, mignolo corto, falangi che
+  // si accorciano verso la punta (prossimale > media > distale)
   var fingerDefs=[
-    {name:'indice',x:-s*0.108,y:0.312,len:[0.112,0.082,0.066],r:0.033},
-    {name:'medio',x:-s*0.037,y:0.332,len:[0.126,0.09,0.07],r:0.034},
-    {name:'anulare',x:s*0.035,y:0.322,len:[0.116,0.084,0.066],r:0.032},
-    {name:'mignolo',x:s*0.104,y:0.288,len:[0.088,0.062,0.052],r:0.028}
+    {name:'indice',x:-s*0.108,y:0.312,len:[0.104,0.07,0.054],r:0.0335},
+    {name:'medio',x:-s*0.037,y:0.332,len:[0.116,0.08,0.058],r:0.0345},
+    {name:'anulare',x:s*0.035,y:0.322,len:[0.108,0.074,0.056],r:0.0325},
+    {name:'mignolo',x:s*0.104,y:0.288,len:[0.082,0.054,0.044],r:0.028}
   ];
   var fingers=[];
   fingerDefs.forEach(function(fd,fi){
     // nocca sul dorso + tendine che corre sul dorso della mano
-    var knuckle=ball(fd.r*1.34,skinLight,1,0.94,0.8);
+    var knuckle=ball(fd.r*1.18,rosyMat,1,0.92,0.78);
     knuckle.position.set(fd.x,fd.y,0.042);palm.add(knuckle);
     var tendon=capsule(0.013,0.16,skinLight);
     tendon.position.set(fd.x*0.82,0.17,0.068);tendon.rotation.z=s*(fi-1.5)*0.06;
@@ -1352,27 +1580,42 @@ function buildHand(side){ // side: 'Right' | 'Left'
     var joints=[],parent=base;
     fd.len.forEach(function(segLen,si){
       var joint=new THREE.Group();
-      if(si>0)joint.position.y=fd.len[si-1]+fd.r*0.62;
+      if(si>0)joint.position.y=fd.len[si-1]+fd.r*0.55;
       parent.add(joint);
-      var r=fd.r*(1-si*0.15);
+      var r=fd.r*(1-si*0.16);
+      // falange affusolata, sezione ovale (piu' larga che spessa)
       var seg=capsule(r,segLen,si===2?skinLight:skin);
-      seg.position.y=segLen/2+r*0.35;seg.scale.z=0.86;
+      seg.position.y=segLen/2+r*0.32;seg.scale.set(0.96-si*0.05,1,0.84);
       joint.add(seg);
-      if(si>0){ // nocca intermedia sul dorso
-        var kj=ball(r*1.18,skinLight,1,0.92,0.78);kj.position.set(0,0,r*0.42);joint.add(kj);
+      // nocca rosata sul dorso a ogni articolazione
+      var kj=ball(r*1.06,rosyMat,1.02,0.9,0.78);kj.position.set(0,0.004,r*0.38);joint.add(kj);
+      // piega articolare: anello sottile piu' scuro alla giuntura
+      var crease=new THREE.Mesh(new THREE.TorusGeometry(r*0.97,0.0045,6,16),skinDark);
+      crease.rotation.x=Math.PI/2;crease.position.y=0.006;crease.scale.set(0.96,0.84,1);
+      joint.add(crease);
+      if(si<2){ // seconda piega sul lato palmo, come nelle dita vere
+        var crease2=new THREE.Mesh(new THREE.TorusGeometry(r*0.94,0.0038,6,16),skinDark);
+        crease2.rotation.x=Math.PI/2;crease2.position.y=segLen*0.82;
+        crease2.scale.set(0.94,0.82,1);joint.add(crease2);
       }
-      // polpastrello sul lato palmo (-Z), dentro la sagoma del dito
-      var pad=ball(r*0.8,padMat,0.9,1.22,0.5);
-      pad.position.set(0,segLen*0.58,-r*0.46);joint.add(pad);
-      if(si===2){ // unghia chiara e rilevata sul dorso (+Z): il segno del verso
-        var nail=ball(r*0.82,nailMat,0.95,1.38,0.52);
-        nail.position.set(0,segLen*0.78,r*0.8);joint.add(nail);
-        var tip=ball(r*0.92,skinLight,0.95,1.05,0.85);
-        tip.position.set(0,segLen+r*0.55,0);joint.add(tip);
+      // polpastrello chiaro sul lato palmo (-Z)
+      var pad=ball(r*0.8,padMat,0.9,1.24,0.52);
+      pad.position.set(0,segLen*0.58,-r*0.48);joint.add(pad);
+      if(si===2){
+        // punta rosata + unghia rosata con cuticola e bordo libero chiaro
+        var tip=ball(r*0.94,rosyMat,0.94,1.08,0.86);
+        tip.position.set(0,segLen+r*0.5,-r*0.08);joint.add(tip);
+        var nail=ball(r*0.8,nailMat,0.86,1.3,0.4);
+        nail.position.set(0,segLen*0.74,r*0.74);nail.rotation.x=-0.22;joint.add(nail);
+        var cuticle=ball(r*0.62,padMat,1.05,0.5,0.42);
+        cuticle.position.set(0,segLen*0.34,r*0.78);joint.add(cuticle);
+        var nailTip=ball(r*0.72,nailTipMat,0.84,0.42,0.36);
+        nailTip.position.set(0,segLen*1.08,r*0.6);nailTip.rotation.x=-0.4;joint.add(nailTip);
       }
       joints.push(joint);parent=joint;
     });
-    fingers.push({name:fd.name,joints:joints,curl:0.15,targetCurl:0.15});
+    fingers.push({name:fd.name,joints:joints,curl:0.15,targetCurl:0.15,
+      jointCurl:[0.15,0.15,0.15],targetJoints:[0.15,0.15,0.15]});
     if(fi===0){
       var ring=new THREE.Mesh(new THREE.TorusGeometry(fd.r*1.14,0.011,8,20),robeTrim);
       ring.rotation.x=Math.PI/2;ring.position.y=0.05;joints[0].add(ring);
@@ -1387,20 +1630,28 @@ function buildHand(side){ // side: 'Right' | 'Left'
   thumbBase.rotation.z=s*0.6;thumbBase.rotation.y=s*0.22;
   palm.add(thumbBase);
   var thumbJoints=[],tParent=thumbBase;
-  [0.1,0.082,0.066].forEach(function(segLen,si){
+  [0.088,0.074,0.058].forEach(function(segLen,si){
     var joint=new THREE.Group();
-    if(si>0)joint.position.y=[0.1,0.082,0.066][si-1]+0.024;
+    if(si>0)joint.position.y=[0.088,0.074,0.058][si-1]+0.02;
     tParent.add(joint);
-    var r=0.039*(1-si*0.14);
+    var r=0.041*(1-si*0.15);
     var seg=capsule(r,segLen,si===2?skinLight:skin);
-    seg.position.y=segLen/2+0.014;seg.scale.z=0.88;joint.add(seg);
-    var pad=ball(r*0.78,padMat,0.9,1.22,0.5);
-    pad.position.set(0,segLen*0.58,-r*0.46);joint.add(pad);
+    seg.position.y=segLen/2+0.012;seg.scale.set(0.98,1,0.86);joint.add(seg);
+    var kj=ball(r*1.05,rosyMat,1.02,0.9,0.78);kj.position.set(0,0.004,r*0.4);joint.add(kj);
+    var crease=new THREE.Mesh(new THREE.TorusGeometry(r*0.97,0.0045,6,16),skinDark);
+    crease.rotation.x=Math.PI/2;crease.position.y=0.006;crease.scale.set(0.98,0.86,1);
+    joint.add(crease);
+    var pad=ball(r*0.8,padMat,0.92,1.24,0.54);
+    pad.position.set(0,segLen*0.58,-r*0.48);joint.add(pad);
     if(si===2){
-      var nail=ball(r*0.85,nailMat,0.97,1.35,0.52);
-      nail.position.set(0,segLen*0.78,r*0.8);joint.add(nail);
-      var tip=ball(r*0.92,skinLight,0.95,1.05,0.85);
-      tip.position.set(0,segLen+r*0.5,0);joint.add(tip);
+      var tip=ball(r*0.94,rosyMat,0.95,1.08,0.87);
+      tip.position.set(0,segLen+r*0.5,-r*0.08);joint.add(tip);
+      var nail=ball(r*0.82,nailMat,0.9,1.28,0.4);
+      nail.position.set(0,segLen*0.74,r*0.74);nail.rotation.x=-0.22;joint.add(nail);
+      var cuticle=ball(r*0.64,padMat,1.06,0.5,0.42);
+      cuticle.position.set(0,segLen*0.34,r*0.78);joint.add(cuticle);
+      var nailTip=ball(r*0.74,nailTipMat,0.88,0.42,0.36);
+      nailTip.position.set(0,segLen*1.08,r*0.6);nailTip.rotation.x=-0.4;joint.add(nailTip);
     }
     thumbJoints.push(joint);tParent=joint;
   });
@@ -1431,7 +1682,8 @@ function buildHand(side){ // side: 'Right' | 'Left'
   scene.add(root);
   return{
     side:side,root:root,wrist:wrist,palm:palm,fingers:fingers,
-    thumb:{joints:thumbJoints,curl:0.2,targetCurl:0.2},
+    thumb:{joints:thumbJoints,curl:0.2,targetCurl:0.2,
+      jointCurl:[0.2,0.2,0.2],targetJoints:[0.2,0.2,0.2]},
     orb:orb,orbLight:orbLight,runes:runes,palmAnchor:palmAnchor,
     present:false,lastSeen:0,showAmt:0,fx:null,fy:null,
     gesture:'nessuna',stableGesture:'nessuna',
@@ -1443,13 +1695,45 @@ function buildHand(side){ // side: 'Right' | 'Left'
     forearm:forearm,forearmBase:forearmBase,
     aimPoint:new THREE.Vector3(s*1.2,3.2,TOWER_Z),
     palmNorm:{x:0.5+s*0.22,y:0.62},handSize:0.16,
-    chargeGlow:0,swipeCooldownUntil:0,holdLatch:false
+    chargeGlow:0,swipeCooldownUntil:0,holdLatch:false,
+    // tracciamento preciso: filtri One Euro + velocita' per la predizione
+    track:{
+      px:new OneEuro(1.1,7,1),py:new OneEuro(1.1,7,1),
+      quat:[new OneEuro(1.4,5,1),new OneEuro(1.4,5,1),new OneEuro(1.4,5,1),new OneEuro(1.4,5,1)],
+      fingers:[0,1,2,3].map(function(){return[new OneEuro(1.8,4,1.2),new OneEuro(1.8,4,1.2),new OneEuro(1.8,4,1.2)];}),
+      thumb:[new OneEuro(1.8,4,1.2),new OneEuro(1.8,4,1.2),new OneEuro(1.8,4,1.2)]
+    },
+    sampleAt:0,velEst:new THREE.Vector3(),angVel:new THREE.Vector3(),
+    prevSamplePos:new THREE.Vector3(),prevSampleQuat:new THREE.Quaternion()
   };
 }
 var hands={Left:null,Right:null};
 function setHandCurl(hand,curls,thumbCurlVal){
-  hand.fingers.forEach(function(f,i){f.targetCurl=clamp(curls[i],0,1);});
-  hand.thumb.targetCurl=clamp(thumbCurlVal,0,1);
+  hand.fingers.forEach(function(f,i){
+    var c=clamp(curls[i],0.02,0.98);f.targetCurl=c;
+    f.targetJoints=[c,c,c];
+  });
+  var tc=clamp(thumbCurlVal,0.02,0.95);
+  hand.thumb.targetCurl=tc;hand.thumb.targetJoints=[tc,tc,tc];
+}
+/* Pieghe per singola falange dai landmark (gia' filtrate e clampate
+   nel range umano): e' cosi' che le dita seguono quelle vere. */
+function setHandJoints(hand,jointSets,thumbSet){
+  hand.fingers.forEach(function(f,i){
+    var js=jointSets[i];
+    f.targetJoints=[clamp(js[0],0,1),clamp(js[1],0,1),clamp(js[2],0,1)];
+    f.targetCurl=(f.targetJoints[0]+f.targetJoints[1]+f.targetJoints[2])/3;
+  });
+  hand.thumb.targetJoints=[clamp(thumbSet[0],0,1),clamp(thumbSet[1],0,1),clamp(thumbSet[2],0,1)];
+  hand.thumb.targetCurl=(thumbSet[0]+thumbSet[1]+thumbSet[2])/3;
+}
+function resetHandTracking(hand){
+  hand.track.px.reset();hand.track.py.reset();
+  hand.track.quat.forEach(function(f){f.reset();});
+  hand.track.fingers.forEach(function(fs){fs.forEach(function(f){f.reset();});});
+  hand.track.thumb.forEach(function(f){f.reset();});
+  hand.velEst.set(0,0,0);hand.angVel.set(0,0,0);hand.sampleAt=0;
+  hand.fx=null;hand.fy=null;
 }
 var POSES={
   'aperta':{curls:[0.05,0.05,0.08,0.1],thumb:0.12},
@@ -1477,40 +1761,63 @@ function stepHandVisual(hand,dt,t){
   var ease=hand.showAmt*hand.showAmt*(3-2*hand.showAmt);
   var sc=0.9*(0.58+0.42*ease); // nasce piccola e sale in quadro
   hand.root.scale.set(sc,sc,sc);
-  // posizione con smoothing (niente scatti)
-  var k=1-Math.pow(0.0001,dt); // ~ risposta rapida ma morbida
-  _v1.copy(hand.targetPos);
-  hand.vel.copy(_v1).sub(hand.pos).divideScalar(Math.max(dt,0.001));
-  hand.pos.lerp(_v1,clamp(k,0,1));
+  // Posizione: tra un risultato MediaPipe (~26 FPS) e l'altro la mano
+  // viene interpolata verso il campione filtrato One Euro e predetta
+  // in avanti di pochi ms con la velocita' stimata (tetto 50ms e 16cm:
+  // fluido a 60 FPS, niente overshoot quando la mano si ferma).
+  var age=0;
+  if(state.mode==='camera'&&hand.sampleAt)
+    age=clamp((t*1000-hand.sampleAt)/1000,0,0.05);
+  _pred.copy(hand.targetPos);
+  if(age>0){
+    _v1.copy(hand.velEst).multiplyScalar(age*0.82);
+    if(_v1.lengthSq()>0.0256)_v1.setLength(0.16);
+    _pred.add(_v1);
+  }
+  var prevX=hand.pos.x,prevY=hand.pos.y,prevZ=hand.pos.z;
+  hand.pos.lerp(_pred,1-Math.exp(-dt/0.034));
+  if(state.mode==='camera')hand.vel.copy(hand.velEst);
+  else hand.vel.set((hand.pos.x-prevX)/Math.max(dt,0.001),
+    (hand.pos.y-prevY)/Math.max(dt,0.001),(hand.pos.z-prevZ)/Math.max(dt,0.001));
   hand.root.position.copy(hand.pos);
   hand.root.position.y-=(1-ease)*0.32;
-  // orientamento fedele del polso: slerp rapido verso la posa vera
-  // ricavata dai landmark (roll/pitch/yaw insieme, palmo incluso)
-  var qk=1-Math.exp(-dt*20);
-  hand.quat.slerp(hand.targetQuat,qk);
+  // orientamento fedele del polso: campione filtrato + predizione
+  // angolare limitata, slerp rapido (roll/pitch/yaw, palmo incluso)
+  _predQ.copy(hand.targetQuat);
+  var avLen=hand.angVel.length();
+  if(age>0&&avLen>0.02){
+    _axis.copy(hand.angVel).divideScalar(avLen);
+    _q.setFromAxisAngle(_axis,Math.min(avLen*age*0.8,0.22));
+    _predQ.premultiply(_q);
+  }
+  var qk=1-Math.exp(-dt/0.04);
+  hand.quat.slerp(_predQ,qk);
   hand.wrist.quaternion.copy(hand.quat);
   // manica: si torce sul proprio asse seguendo la pronazione del polso
   _v1.set(0,0,1).applyQuaternion(hand.quat); // direzione del dorso
   var twist=Math.atan2(_v1.x,_v1.z)*0.85;
   _q.setFromAxisAngle(_forearmAxis,twist).multiply(hand.forearmBase);
   hand.forearm.quaternion.slerp(_q,qk);
-  // dita articolate: si chiudono VERSO IL PALMO (-Z, verso la torre)
-  var fk=1-Math.pow(0.000001,dt);
+  // dita articolate falanga per falanga: si chiudono VERSO IL PALMO
+  // (-Z, verso la torre), angoli clampati nel range umano (nocca 76°,
+  // media 93°, distale 54°), mai iperextensioni
+  var fk=1-Math.exp(-dt/0.042);
+  var JOINT_MAX=[1.32,1.62,0.95];
   hand.fingers.forEach(function(f){
-    f.curl=lerp(f.curl,f.targetCurl,clamp(fk,0,1));
-    var c=f.curl;
-    // piega totale contenuta: a pugno i polpastrelli si infilano nel palmo
-    // senza sbucare verso il giocatore (prima sembrava il palmo girato)
-    f.joints[0].rotation.x=-c*1.26;
-    f.joints[1].rotation.x=-c*1.48;
-    f.joints[2].rotation.x=-c*0.78;
+    f.curl=lerp(f.curl,f.targetCurl,fk);
+    for(var j=0;j<3;j++){
+      f.jointCurl[j]=lerp(f.jointCurl[j],f.targetJoints[j],fk);
+      f.joints[j].rotation.x=-clamp(f.jointCurl[j],0,1)*JOINT_MAX[j];
+    }
   });
-  var th=hand.thumb;th.curl=lerp(th.curl,th.targetCurl,clamp(fk,0,1));
+  var th=hand.thumb;th.curl=lerp(th.curl,th.targetCurl,fk);
+  for(var tj=0;tj<3;tj++)
+    th.jointCurl[tj]=lerp(th.jointCurl[tj],th.targetJoints[tj],fk);
   var ts=hand.side==='Right'?1:-1;
-  th.joints[0].rotation.x=-th.curl*0.5;
+  th.joints[0].rotation.x=-clamp(th.jointCurl[0],0,1)*0.55;
   th.joints[0].rotation.z=-ts*th.curl*0.55; // chiudendosi attraversa il palmo
-  th.joints[1].rotation.x=-th.curl*0.8;
-  th.joints[2].rotation.x=-th.curl*0.55;
+  th.joints[1].rotation.x=-clamp(th.jointCurl[1],0,1)*0.85;
+  th.joints[2].rotation.x=-clamp(th.jointCurl[2],0,1)*0.65;
   // energia nel palmo + cerchi runici
   var glow=hand.chargeGlow;
   hand.orb.material.opacity=glow*0.92;
@@ -2103,7 +2410,7 @@ function stepSpellLogic(dt){
   }
   if(spell.id==='vento'){
     handList.forEach(function(h){
-      if(h.present&&h.stableGesture==='aperta'&&Math.abs(h.vel.x)>3.4&&t>h.swipeCooldownUntil){
+      if(h.present&&h.stableGesture==='aperta'&&Math.abs(h.vel.x)>2.4&&t>h.swipeCooldownUntil){
         h.swipeCooldownUntil=t+900;
         castWind(h.vel.x>0?1:-1,h);
       }
@@ -2818,8 +3125,9 @@ function onHandResults(results){
       // mano non vista: sparisce da schermo (stepHandVisual) e si
       // resetta; quando torna, ricompare dove la camera la rivede
       poseHand(hands[side],'riposo');
-      hands[side].fx=null;hands[side].fy=null;
+      resetHandTracking(hands[side]);
       hands[side].targetQuat.identity();
+      hands[side].prevSampleQuat.identity();
     }
   });
   drawCamPreview(results);
@@ -2861,7 +3169,7 @@ function onHandResults(results){
    palmo verso di se = palmo visibile dita in su; batti cinque = dorsi
    verso l'esterno. Solo matematica sui landmark gia disponibili:
    acquisizione webcam, invii a MediaPipe, posizione e mira intatti. */
-function handOrientationFromLandmarks(hand,lm){
+function handOrientationFromLandmarks(hand,lm,outQuat){
   _lmP0.set(-lm[0].x,-lm[0].y*0.75,lm[0].z||0);
   _lmP5.set(-lm[5].x,-lm[5].y*0.75,lm[5].z||0);
   _lmP9.set(-lm[9].x,-lm[9].y*0.75,lm[9].z||0);
@@ -2877,7 +3185,7 @@ function handOrientationFromLandmarks(hand,lm){
       _lmZ.normalize();
       _lmX.crossVectors(_lmY,_lmZ).normalize(); // X = F x D
       _lmM.makeBasis(_lmX,_lmY,_lmZ);
-      hand.targetQuat.setFromRotationMatrix(_lmM);
+      (outQuat||hand.targetQuat).setFromRotationMatrix(_lmM);
       return true;
     }
   }
@@ -2887,19 +3195,24 @@ function applyLandmarks(hand,lm){
   var g=classifyGesture(lm,hand.stableGesture);
   var tNow=now(),gap=tNow-hand.lastSeen;
   hand.present=true;hand.lastSeen=tNow;hand.handSize=g.handSize||0.16;
-  // coordinate specchiate: la destra vera sta a destra dello schermo.
-  // Filtro adattivo: mano ferma = posizione stabile senza tremolio,
-  // mano veloce = segue subito senza ritardo elastico.
+  // Coordinate specchiate: la destra vera sta a destra dello schermo.
+  // Filtro One Euro sulla posizione del palmo: ferma = stabile senza
+  // tremolio, veloce = segue subito. La velocita' stimata tra campioni
+  // alimenta interpolazione/predizione in stepHandVisual.
+  if(gap>700)resetHandTracking(hand);
   var mxRaw=1-g.palm.x,myRaw=g.palm.y;
-  if(gap>700||hand.fx===null){hand.fx=mxRaw;hand.fy=myRaw;}
-  else{
-    var spd=Math.sqrt(Math.pow(mxRaw-hand.fx,2)+Math.pow(myRaw-hand.fy,2));
-    var alpha=clamp(0.3+spd*7,0.3,0.92);
-    hand.fx+=(mxRaw-hand.fx)*alpha;
-    hand.fy+=(myRaw-hand.fy)*alpha;
-  }
-  var mx=hand.fx,my=hand.fy;
+  var mx=hand.track.px.filter(mxRaw,tNow);
+  var my=hand.track.py.filter(myRaw,tNow);
+  hand.fx=mx;hand.fy=my;
+  var hadSample=hand.sampleAt>0&&gap<=700;
+  var dtSample=hadSample?clamp((tNow-hand.sampleAt)/1000,0.008,0.2):0;
+  if(hadSample)hand.prevSamplePos.copy(hand.targetPos);
   handTargetFromNorm(hand,mx,my);
+  if(hadSample){
+    _v1.copy(hand.targetPos).sub(hand.prevSamplePos).divideScalar(dtSample);
+    if(_v1.lengthSq()>49)_v1.setLength(7);
+    hand.velEst.lerp(_v1,0.45);
+  }else hand.velEst.set(0,0,0);
   updateHandAim(hand);
   // la mira globale (camera) segue la mano che sta agendo
   var acting=g.name!=='nessuna'&&g.name!=='altra';
@@ -2910,17 +3223,58 @@ function applyLandmarks(hand,lm){
   // schermo il DORSO, dita in su, pollice verso il centro; palmo verso
   // di se -> a schermo il PALMO; batti cinque -> dorsi verso l'esterno.
   // Roll, pitch e yaw insieme, come il polso vero.
-  handOrientationFromLandmarks(hand,lm);
-  // dita vere: piega da landmark
-  var curls=FINGERS.map(function(f){return fingerCurl(lm,f);});
-  if(g.name==='pinch'){curls[0]=Math.max(curls[0],0.42);}
-  setHandCurl(hand,curls,thumbCurl(lm));
+  if(handOrientationFromLandmarks(hand,lm,_rawQ)){
+    // continuita' di segno, poi One Euro su ogni componente e rinormalizza
+    if(hadSample&&_rawQ.dot(hand.prevSampleQuat)<0){
+      _rawQ.x*=-1;_rawQ.y*=-1;_rawQ.z*=-1;_rawQ.w*=-1;
+    }
+    var qf=hand.track.quat;
+    hand.targetQuat.set(
+      qf[0].filter(_rawQ.x,tNow),qf[1].filter(_rawQ.y,tNow),
+      qf[2].filter(_rawQ.z,tNow),qf[3].filter(_rawQ.w,tNow)).normalize();
+    if(hadSample){
+      _invQ.copy(hand.prevSampleQuat).invert();
+      _deltaQ.copy(hand.targetQuat).multiply(_invQ);
+      if(_deltaQ.w<0){_deltaQ.x*=-1;_deltaQ.y*=-1;_deltaQ.z*=-1;_deltaQ.w*=-1;}
+      var ang=2*Math.acos(clamp(_deltaQ.w,-1,1));
+      var sinHalf=Math.sqrt(Math.max(0,1-_deltaQ.w*_deltaQ.w));
+      if(ang>0.001&&sinHalf>0.001){
+        _axis.set(_deltaQ.x/sinHalf,_deltaQ.y/sinHalf,_deltaQ.z/sinHalf)
+          .multiplyScalar(ang/dtSample);
+        if(_axis.lengthSq()>49)_axis.setLength(7);
+        hand.angVel.lerp(_axis,0.4);
+      }else hand.angVel.multiplyScalar(0.6);
+    }else hand.angVel.set(0,0,0);
+    hand.prevSampleQuat.copy(hand.targetQuat);
+  }
+  // dita vere falanga per falanga: angoli articolari clampati nel range
+  // umano, ognuno filtrato One Euro (lunghezze falangi costanti)
+  var jointSets=FINGERS.map(function(f,fi){
+    var js=fingerJoints(lm,f);
+    return[
+      hand.track.fingers[fi][0].filter(js[0],tNow),
+      hand.track.fingers[fi][1].filter(js[1],tNow),
+      hand.track.fingers[fi][2].filter(js[2],tNow)];
+  });
+  if(g.name==='pinch'){
+    jointSets[0][0]=Math.max(jointSets[0][0],0.35);
+    jointSets[0][1]=Math.max(jointSets[0][1],0.45);
+  }
+  var tj=thumbJoints(lm);
+  setHandJoints(hand,jointSets,[
+    hand.track.thumb[0].filter(tj[0],tNow),
+    hand.track.thumb[1].filter(tj[1],tNow),
+    hand.track.thumb[2].filter(tj[2],tNow)]);
+  hand.sampleAt=tNow;
   if(gap>700){
     // ricompare dove la camera la rivede, senza volare dal vecchio posto
     hand.pos.copy(hand.targetPos);
     hand.quat.copy(hand.targetQuat);
-    hand.fingers.forEach(function(f){f.curl=f.targetCurl;});
+    hand.prevSampleQuat.copy(hand.targetQuat);
+    hand.fingers.forEach(function(f){
+      f.curl=f.targetCurl;f.jointCurl=f.targetJoints.slice();});
     hand.thumb.curl=hand.thumb.targetCurl;
+    hand.thumb.jointCurl=hand.thumb.targetJoints.slice();
   }
   // gesto stabile: conferma breve anti-sfarfallio (vedi confirmGesture);
   // l'apertura pugno->palmo scatta una volta sola, senza ritardo
