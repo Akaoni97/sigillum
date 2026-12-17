@@ -109,6 +109,12 @@
   .camError p{font-size:15.5px;line-height:1.45;color:#ffe4d6;margin:7px 0 0}
   .camError .camErrorTech{font-size:12.5px;color:#f0b8a8;font-family:Consolas,"Courier New",monospace;word-break:break-word}
   .camError .bigBtn{margin-top:14px}
+  /* anteprima dentro la calibrazione: l'utente deve VEDERE la sua camera
+     (e accorgersi subito se e nera) prima di entrare in partita */
+  #calibVideoWrap{margin:14px auto 2px;max-width:430px}
+  #calibVideo{width:100%;aspect-ratio:4/3;display:block;border-radius:10px;background:#000;
+    border:1px solid rgba(216,164,65,.6);object-fit:cover;transform:scaleX(-1)}
+  #calibVideoState{font-size:14px;color:#d9bd8a;margin-top:5px;min-height:18px}
   /* libro */
   #bookPanel{max-width:1040px;text-align:left}
   #bookPanel h2{font-size:32px;text-align:center}
@@ -214,6 +220,10 @@
       <li>Mostra la <b>mano sinistra</b>, palmo verso la camera.<span class="st" id="calL">in attesa</span></li>
       <li>Mostra la <b>mano destra</b>, palmo verso la camera.<span class="st" id="calR">in attesa</span></li>
     </ul>
+    <div id="calibVideoWrap">
+      <video id="calibVideo" autoplay playsinline muted></video>
+      <div id="calibVideoState">Anteprima webcam: in attesa di accensione…</div>
+    </div>
     <p id="calibMsg">Accendo la webcam…</p>
     <div class="camError" id="camError" hidden role="alert">
       <strong id="camErrorTitle"></strong>
@@ -1774,6 +1784,14 @@ function cameraErrorInfo(err){
         'Apri SIGILLUM come pagina autonoma HTTPS in Chrome o Edge aggiornati, oppure come file '+
         'locale sul PC. Qui dentro puoi intanto giocare col mouse.'};
   }
+  if(phase==='black-frames'){
+    return{title:'Webcam accesa ma immagine nera',
+      text:'La camera risponde ma manda solo fotogrammi neri, anche dopo aver riprovato con '+
+        'impostazioni video diverse. Di solito la tiene occupata un’altra scheda SIGILLUM o '+
+        'un’altra app (Small Magic, Zoom, Teams, OBS): chiudile tutte, lascia aperta solo '+
+        'questa scheda e premi «Riprova webcam». Se resta nera, scollega e ricollega la '+
+        'webcam. Intanto puoi entrare subito in partita col mouse, qui sotto.'};
+  }
   if(phase==='play'){
     return{title:'Anteprima webcam non partita',
       text:'La camera ha risposto, ma il browser non è riuscito ad avviare il video. '+
@@ -1817,6 +1835,7 @@ function showCameraError(err){
     toast(info.title,'Pulsante «Riprova webcam» in basso a destra, oppure mouse');
     return;
   }
+  var goBtn=$('btnCalibGo');goBtn.disabled=true;goBtn.style.opacity='.45';
   $('camErrorTitle').textContent=info.title;
   $('camErrorText').textContent=info.text;
   $('camErrorTech').textContent=tech;
@@ -1857,23 +1876,123 @@ function initMediaPipe(){
   mpHands.onResults(onHandResults);
   return true;
 }
-function requestCameraStream(){
+/* Scala di vincoli webcam, dal collaudato al minimo.
+   REGRESSIONE 17/12 sera: chiedere frameRate ideal:60/max:60 ha fatto
+   consegnare fotogrammi neri alla webcam di Nicholas (camera accesa,
+   anteprima nera, calibrazione mai completata). Mai piu frameRate alto:
+   il guadagno FPS mani viene dal pump senza attese, non dalla camera. */
+var CAM_CONSTRAINTS=[
+  {video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30},facingMode:{ideal:'user'}},audio:false},
+  {video:true,audio:false},
+  {video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30},facingMode:{ideal:'user'}},audio:false}
+];
+function requestCameraStream(attempt){
   var gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-  // vincoli solo "ideal": nessuna risoluzione/direzione esatta che possa
-  // far fallire una webcam desktop con caratteristiche diverse
-  return gum({
-    // 640x480 ma fino a 60 fps se la webcam li offre: piu fotogrammi veri
-    // = mano piu reattiva e niente attese a vuoto tra un invio e l'altro
-    video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:60,max:60},facingMode:{ideal:'user'}},
-    audio:false
-  }).catch(function(err){
-    var name=err&&err.name;
-    if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError'||name==='AbortError'){
-      // secondo tentativo con vincoli minimi: qualsiasi camera va bene
-      return gum({video:true,audio:false});
-    }
-    throw err;
+  return gum(CAM_CONSTRAINTS[Math.min(attempt||0,CAM_CONSTRAINTS.length-1)]);
+}
+function stopStream(stream){
+  if(!stream)return;
+  try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}
+}
+function setCalibVideoState(text){
+  var el=$('calibVideoState');if(el)el.textContent=text;
+}
+function attachStream(stream){
+  mpStream=stream;watchStream(stream);
+  [$('camVideo'),$('calibVideo')].forEach(function(video){
+    if(!video)return;
+    video.muted=true;video.playsInline=true;
+    if(video.srcObject!==stream)video.srcObject=stream;
+    var p;try{p=video.play();}catch(e){}
+    if(p&&p.catch)p.catch(function(){});
   });
+}
+/* La camera puo risultare "accesa" ma mandare fotogrammi neri o fermi
+   (modo video sbagliato, camera tenuta da un'altra scheda/app, driver
+   incastrato): senza questo controllo la calibrazione resta appesa per
+   sempre e l'utente non entra in partita. Vero solo se arrivano
+   fotogrammi veri, che avanzano e non sono uniformemente neri. */
+var frameProbeCanvas=null;
+function frameLooksAlive(video){
+  if(video.readyState<2||!video.videoWidth||!video.videoHeight)return false;
+  if(!frameProbeCanvas){
+    frameProbeCanvas=document.createElement('canvas');
+    frameProbeCanvas.width=32;frameProbeCanvas.height=24;
+  }
+  var ctx=frameProbeCanvas.getContext('2d',{willReadFrequently:true});
+  try{
+    ctx.drawImage(video,0,0,32,24);
+    var d=ctx.getImageData(0,0,32,24).data;
+    var sum=0,min=255,max=0,n=d.length/4;
+    for(var i=0;i<d.length;i+=4){
+      var lum=(d[i]+d[i+1]+d[i+2])/3;
+      sum+=lum;if(lum<min)min=lum;if(lum>max)max=lum;
+    }
+    // stanza buia ma vera: media bassa ma con variazione; nero da guasto:
+    // media ~0 e nessuna variazione. Basta uno dei due segnali.
+    return (sum/n)>3.5||(max-min)>8;
+  }catch(e){
+    return true; // se non posso campionare, non blocco l'utente
+  }
+}
+function waitForLiveFrames(video,timeoutMs){
+  return new Promise(function(resolve){
+    var t0=now(),lastTime=-1,advanced=false;
+    (function check(){
+      var track=mpStream&&mpStream.getVideoTracks()[0];
+      if(track&&track.readyState==='ended'){resolve(false);return;}
+      if(video.currentTime>0){
+        if(lastTime>=0&&video.currentTime>lastTime)advanced=true;
+        lastTime=video.currentTime;
+      }
+      if(advanced&&frameLooksAlive(video)){resolve(true);return;}
+      if(now()-t0>timeoutMs){resolve(false);return;}
+      setTimeout(check,200);
+    })();
+  });
+}
+/* Accende la camera e VERIFICA che l'immagine sia vera: se e nera o
+   ferma, la spegne e riprova da sola con la scala di vincoli successiva.
+   Solo dopo tutti i tentativi dichiara l'errore "immagine nera". */
+function acquireLiveStream(){
+  var attempt=0;
+  function tryOnce(){
+    return requestCameraStream(attempt).then(function(stream){
+      attachStream(stream);
+      setCalibVideoState('Anteprima webcam: controllo che l’immagine sia vera…');
+      return waitForLiveFrames($('camVideo'),3000).then(function(alive){
+        if(alive){
+          var track=stream.getVideoTracks()[0];
+          var s=(track&&track.getSettings)?track.getSettings():{};
+          setCalibVideoState('Anteprima webcam attiva'+
+            (s.width?' · '+s.width+'×'+s.height:'')+
+            (s.frameRate?' · '+Math.round(s.frameRate)+' fps':'')+
+            ' · devi vederti qui sopra');
+          return stream;
+        }
+        stopStream(stream);
+        if(mpStream===stream)mpStream=null;
+        attempt++;
+        if(attempt<CAM_CONSTRAINTS.length){
+          $('calibMsg').textContent='Immagine nera con queste impostazioni: riprovo la webcam in un altro modo…';
+          setCalibVideoState('Anteprima webcam: immagine nera, riprovo con altre impostazioni…');
+          return new Promise(function(r){setTimeout(r,350);}).then(tryOnce);
+        }
+        var e=new Error('fotogrammi neri o fermi con tutte le impostazioni provate');
+        e.name='NotReadableError';e.phase='black-frames';
+        throw e;
+      });
+    },function(err){
+      var name=err&&err.name;
+      if((name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError'||name==='AbortError')&&
+         attempt<CAM_CONSTRAINTS.length-1){
+        attempt++;
+        return tryOnce();
+      }
+      throw err;
+    });
+  }
+  return tryOnce();
 }
 function playVideo(video){
   function attempt(){
@@ -1881,7 +2000,11 @@ function playVideo(video){
     try{p=video.play();}catch(e){return Promise.reject(e);}
     return p&&p.catch?p:Promise.resolve();
   }
-  return attempt().catch(function(){
+  // play() puo restare appeso se la camera non manda fotogrammi: dopo 3s
+  // si va avanti comunque e decide il controllo anti-nero, non un'attesa infinita
+  var timed=Promise.race([attempt(),
+    new Promise(function(resolve){setTimeout(resolve,3000);})]);
+  return timed.catch(function(){
     return new Promise(function(resolve){setTimeout(resolve,300);}).then(attempt);
   }).catch(function(err){
     if(err&&!err.phase)err.phase='play';
@@ -1892,6 +2015,14 @@ function watchStream(stream){
   if(stream._sigillumWatched)return;
   stream._sigillumWatched=true;
   stream.getVideoTracks().forEach(function(track){
+    track.addEventListener('mute',function(){
+      if(mpStream!==stream)return;
+      setCalibVideoState('Anteprima webcam: segnale interrotto (camera presa da un’altra app?)');
+    });
+    track.addEventListener('unmute',function(){
+      if(mpStream!==stream)return;
+      setCalibVideoState('Anteprima webcam attiva · devi vederti qui sopra');
+    });
     track.addEventListener('ended',function(){
       if(mpStream!==stream)return;
       mpStream=null;state.cameraOn=false;
@@ -1901,10 +2032,16 @@ function watchStream(stream){
     });
   });
 }
-function startCamera(){
+function startCamera(forceFresh){
   ensureAudio();
   if(cameraStartPromise)return cameraStartPromise;
   hideCameraError();
+  if(forceFresh&&mpStream){
+    // Riprova deve riacquisire davvero la camera: riusare uno stream
+    // vivo ma nero lascerebbe l'utente bloccato sullo stesso nero
+    stopStream(mpStream);mpStream=null;
+    state.cameraOn=false;state.trackingOn=false;
+  }
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     var unsupported=new Error('getUserMedia non disponibile: contesto non sicuro o browser non supportato');
     unsupported.name='TypeError';unsupported.phase='unsupported';
@@ -1922,15 +2059,19 @@ function startCamera(){
     showCameraError(blocked);
     return Promise.reject(blocked);
   }
-  // prima la camera (permesso immediato, anteprima visibile), poi MediaPipe:
-  // così un fallimento del modello non sembra un errore della webcam
-  var p=(liveStream?Promise.resolve(liveStream):requestCameraStream())
+  // prima la camera (permesso immediato, anteprima visibile e verificata
+  // non-nera), poi MediaPipe: così un fallimento del modello non sembra
+  // un errore della webcam. Anche uno stream gia vivo viene riverificato:
+  // se nel frattempo e diventato nero, si riacquisisce da zero.
+  var p=(liveStream
+    ?(attachStream(liveStream),waitForLiveFrames($('camVideo'),1800).then(function(alive){
+        if(alive)return liveStream;
+        stopStream(liveStream);if(mpStream===liveStream)mpStream=null;
+        return acquireLiveStream();
+      }))
+    :acquireLiveStream())
   .then(function(stream){
-    mpStream=stream;watchStream(stream);
-    var video=$('camVideo');
-    video.muted=true;video.playsInline=true;
-    if(video.srcObject!==stream)video.srcObject=stream;
-    return playVideo(video).then(function(){return stream;});
+    return playVideo($('camVideo')).then(function(){return stream;});
   }).then(function(stream){
     state.cameraOn=true;
     $('camWrap').classList.toggle('on',state.previewOn);
@@ -1953,8 +2094,12 @@ function startCamera(){
     $('handStatus').classList.add('on');
     hideCameraError();
     $('calibMsg').textContent='Mostra entrambe le mani alla camera, palmi verso di lei, dita aperte.';
+    // mai intrappolato in calibrazione: con camera e tracciamento vivi
+    // si puo entrare subito, anche con una mano sola o nessuna ancora vista
+    var go=$('btnCalibGo');go.disabled=false;go.style.opacity='1';
     startPump();
   }).catch(function(err){
+    setCalibVideoState('Anteprima webcam: non attiva — vedi il messaggio qui sotto');
     showCameraError(err);
     throw err;
   });
@@ -1996,9 +2141,14 @@ function adaptTrackingInput(inferMs){
   if(inferMs>46&&mpInputW>320){mpInputW=320;mpAdaptAt=t;}
   else if(inferMs<20&&mpInputW<448){mpInputW=448;mpAdaptAt=t;}
 }
+var lastCamFrameAt=0,lastCamFrameTime=-1;
 function pumpTracking(){
   if(!state.trackingOn){mpPumpRunning=false;return;}
   schedulePump();
+  var video=$('camVideo');
+  if(video.currentTime!==lastCamFrameTime){
+    lastCamFrameTime=video.currentTime;lastCamFrameAt=now();
+  }
   trySendTracking();
 }
 function trySendTracking(){
@@ -2244,6 +2394,7 @@ function enterGym(mode){
   state.mode=mode;state.started=true;state.startedAt=now();
   $('startOverlay').classList.add('hidden');
   $('calibOverlay').classList.add('hidden');
+  var cv=$('calibVideo');if(cv&&cv.pause)cv.pause(); // anteprima calibrazione: stop decode
   // la visibilita la decide il rilevamento (webcam) o il mouse: qui
   // nessuna mano viene forzata a schermo
   poseHand(hands.Left,'riposo');poseHand(hands.Right,'riposo');
@@ -2271,24 +2422,25 @@ function initUI(){
     ensureAudio();
     hideCameraError();
     $('calibMsg').textContent='Riprovo ad accendere la webcam…';
-    startCamera().catch(function(){});
+    startCamera(true).catch(function(){});
   });
   $('btnStartMouse').addEventListener('click',function(){ensureAudio();enterGym('mouse');});
   $('btnCalibGo').addEventListener('click',function(){enterGym('camera');});
   $('btnCalibSkip').addEventListener('click',function(){enterGym('mouse');});
   $('btnCam').addEventListener('click',function(){
     ensureAudio();
-    if(state.cameraOn&&state.trackingOn){
+    if(state.cameraOn&&state.trackingOn&&now()-lastCamFrameAt<4000){
       state.mode=state.mode==='camera'?'mouse':'camera';
       $('camWrap').classList.toggle('on',state.mode==='camera'&&state.previewOn);
       $('handStatus').classList.toggle('on',state.mode==='camera');
       toast(state.mode==='camera'?'Webcam attiva':'Modalità mouse','');
       selectSpell(state.selectedSpell,false);
     }else{
-      // camera mai partita o tracciamento caduto: riapri la calibrazione e riprova
+      // camera mai partita, tracciamento caduto o fotogrammi fermi/neri:
+      // riapri la calibrazione e riacquisisci la camera da zero
       $('calibOverlay').classList.remove('hidden');
       hideCameraError();
-      startCamera().catch(function(){});
+      startCamera(true).catch(function(){});
     }
   });
   $('btnBook').addEventListener('click',function(){ensureAudio();toggleBook(!state.bookOpen);});
