@@ -1,0 +1,19 @@
+# IN-CORSO — SIGILLUM
+
+Registro di coordinamento per chi lavora alla repo (Nicholas, Kael, Claude, Codex: tutti alla pari).
+
+## Regole
+
+1. Prima di lavorare: `git pull` e leggere questo file.
+2. Prenotare la propria area con una riga qui sotto e pushare la prenotazione prima di modificare il codice.
+3. Mai lavoro parallelo sulla stessa area. `index.html` è il sorgente unico del gioco: una persona alla volta.
+4. `main` è sempre la versione giocabile pubblicata su GitHub Pages.
+5. Nessuna pubblicazione, release o post social senza il «pubblica» esplicito di Nicholas, ogni volta.
+6. Mai dichiarare verificato ciò che non è stato provato: segnare NOT VERIFIED / MANUAL TEST REQUIRED. Il giudizio vero è il playtest di Nicholas su PC con webcam.
+7. Niente asset esterni senza l'ok di Nicholas (licenza e stile verificati prima).
+
+## Lavori
+
+| Chi | Area | Stato | Note |
+|---|---|---|---|
+| Kael | Hosting GitHub Pages + prima pubblicazione palestra | IN CORSO 2026-12-17 | Repo pubblica creata su ok di Nicholas per sbloccare la webcam fuori dall'iframe Muse |
