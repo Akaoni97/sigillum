@@ -10,63 +10,140 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;overflow:hidden;background:#1a120b;color:#f3e7cf;
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d0a14;color:#f3e7cf;
     font-family:"Rajdhani","Segoe UI",system-ui,sans-serif;user-select:none}
   #scene{position:fixed;inset:0}
   #scene canvas{display:block}
   button{font-family:inherit;cursor:pointer;min-height:36px}
-  .plate{background:linear-gradient(160deg,rgba(24,16,10,.74),rgba(38,24,12,.68));
-    border:1px solid rgba(216,164,65,.5);border-radius:10px;
-    box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,214,140,.16);backdrop-filter:blur(6px)}
-  /* ---------- HUD: solo ai bordi, centro e mani sempre liberi ---------- */
+  button:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+  /* ---------- vetro scuro + cornici runiche oro/azzurro ---------- */
+  .plate{position:relative;
+    background:linear-gradient(155deg,rgba(16,20,38,.82),rgba(10,12,24,.78) 55%,rgba(26,18,10,.80));
+    border:1px solid rgba(216,164,65,.55);border-radius:12px;
+    box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 0 0 1px rgba(125,211,252,.10),
+      inset 0 1px 0 rgba(255,224,160,.18),inset 0 0 26px rgba(56,120,200,.07);
+    backdrop-filter:blur(5px)}
+  .plate::before,.plate::after{content:"";position:absolute;width:14px;height:14px;pointer-events:none;
+    border-color:#e8bc62;border-style:solid;opacity:.9}
+  .plate::before{top:-1px;left:-1px;border-width:2px 0 0 2px;border-top-left-radius:12px}
+  .plate::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;border-bottom-right-radius:12px}
+  /* ---------- flash ai bordi al rilascio: centro sempre libero ---------- */
+  #fxEdges{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;
+    box-shadow:inset 0 0 130px 26px var(--fx,#ffd98a),inset 0 0 34px 4px var(--fx,#ffd98a)}
+  #fxEdges.go{animation:fxFlash .55s ease-out}
+  #fxEdges.go-strong{animation:fxFlashStrong .85s ease-out}
+  @keyframes fxFlash{0%{opacity:0}18%{opacity:.75}100%{opacity:0}}
+  @keyframes fxFlashStrong{0%{opacity:0}14%{opacity:1}45%{opacity:.55}100%{opacity:0}}
+  .spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px;border-radius:50%;
+    background:var(--spark,#ffd98a);box-shadow:0 0 8px 2px var(--spark,#ffd98a);
+    pointer-events:none;z-index:5;animation:sparkFly .72s cubic-bezier(.17,.67,.35,1) forwards}
+  @keyframes sparkFly{0%{transform:translate(0,0) scale(1);opacity:1}
+    100%{transform:translate(var(--dx),var(--dy)) scale(.25);opacity:0}}
+  /* ---------- HUD superiore ---------- */
   #hudTop{position:fixed;top:10px;left:12px;right:12px;display:flex;gap:10px;align-items:flex-start;
     justify-content:space-between;pointer-events:none;z-index:20}
-  #brand{padding:6px 13px 5px;pointer-events:auto}
-  #brand h1{margin:0;font-family:Cinzel,Georgia,serif;font-size:19px;letter-spacing:.22em;font-weight:900;
-    color:#ffd98a;text-shadow:0 2px 10px rgba(255,160,40,.35)}
-  #brand p{margin:0;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#d9bd8a}
-  #perf{padding:5px 11px;display:flex;gap:13px;pointer-events:auto;font-variant-numeric:tabular-nums}
+  #brand{padding:7px 15px 6px;pointer-events:auto}
+  #brand h1{margin:0;font-family:Cinzel,Georgia,serif;font-size:20px;letter-spacing:.26em;font-weight:900;
+    background:linear-gradient(180deg,#fff3d0,#ffd98a 45%,#c98f2e);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 8px rgba(255,170,50,.35))}
+  #brand p{margin:0;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#9fd8f5}
+  #perf{padding:6px 12px;display:flex;gap:14px;pointer-events:auto;font-variant-numeric:tabular-nums}
   .perfBox{text-align:center;min-width:56px}
-  .perfBox b{display:block;font-size:20px;line-height:1;color:#ffe9b0}
-  .perfBox span{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:#cdb083}
+  .perfBox b{display:block;font-size:20px;line-height:1;color:#ffe9b0;text-shadow:0 0 10px rgba(255,190,80,.45)}
+  .perfBox span{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:#a8c6de}
   .perfBox b.low{color:#ff9d6b}
-  /* ---------- HUD inferiore ---------- */
+  /* ---------- HUD inferiore: incantesimo con cerchio runico ---------- */
   #hudBottom{position:fixed;left:12px;right:12px;bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     display:flex;gap:10px;align-items:flex-end;justify-content:space-between;z-index:20;pointer-events:none}
-  #spellPlate{padding:7px 12px 8px;pointer-events:auto;max-width:372px}
-  #spellName{font-family:Cinzel,Georgia,serif;font-size:17px;font-weight:700;letter-spacing:.06em;color:#ffe9b0}
-  #spellHint{font-size:13.5px;color:#e8d5ae;line-height:1.22;margin-top:1px}
-  #chargeWrap{height:6px;border:1px solid rgba(216,164,65,.55);border-radius:4px;margin-top:6px;overflow:hidden;background:rgba(0,0,0,.45)}
-  #chargeBar{height:100%;width:0%;background:linear-gradient(90deg,#b45309,#f59e0b,#fde68a);transition:width .05s linear}
-  #controls{display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:auto}
-  .btnRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:640px}
-  .hbtn{background:linear-gradient(180deg,rgba(64,40,16,.82),rgba(40,25,11,.82));color:#ffe9b0;
-    border:1px solid rgba(216,164,65,.6);border-radius:8px;padding:6px 11px;font-size:13.5px;font-weight:600;letter-spacing:.03em;min-height:32px}
-  .hbtn:hover{border-color:#ffd98a;color:#fff3d6}
-  .hbtn.on{background:linear-gradient(180deg,#8a5a14,#5f3c0c);color:#fff7e0}
-  #scorePlate{padding:5px 12px;pointer-events:auto;text-align:center}
-  #scorePlate b{font-size:18px;color:#ffe9b0;display:inline;line-height:1;margin-right:7px}
-  #scorePlate span{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:#cdb083}
+  #spellPlate{--spell:#f59e0b;--charge:0;padding:9px 14px 10px 10px;pointer-events:auto;max-width:430px;
+    display:flex;gap:12px;align-items:center}
+  #spellPlate.cast-in{animation:spellIn .5s cubic-bezier(.2,1.4,.36,1)}
+  @keyframes spellIn{0%{transform:translateY(10px) scale(.96)}60%{transform:translateY(-2px) scale(1.015)}100%{transform:none}}
+  .runeRing{position:relative;width:82px;height:82px;flex:none;border-radius:50%}
+  .runeRing .ringSvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .ringRunes{transform-origin:50% 50%;animation:runeSpin 26s linear infinite}
+  .ringRunesRev{transform-origin:50% 50%;animation:runeSpinRev 38s linear infinite}
+  @keyframes runeSpin{to{transform:rotate(360deg)}}
+  @keyframes runeSpinRev{to{transform:rotate(-360deg)}}
+  #chargeRingArc{transition:stroke-dashoffset .06s linear;
+    filter:drop-shadow(0 0 5px var(--spell))}
+  #spellIcon{position:absolute;inset:15px;display:flex;align-items:center;justify-content:center;
+    border-radius:50%;background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.13),rgba(4,6,14,.72) 72%);
+    box-shadow:inset 0 0 18px rgba(0,0,0,.65),0 0 16px -4px var(--spell)}
+  #spellIcon svg{width:44px;height:44px;filter:drop-shadow(0 0 7px var(--spell))}
+  #spellPlate.charging .runeRing{animation:ringPulse .42s ease-in-out infinite alternate}
+  @keyframes ringPulse{from{transform:scale(1)}to{transform:scale(calc(1.03 + var(--charge)*.07))}}
+  #spellPlate.charging #spellIcon{box-shadow:inset 0 0 18px rgba(0,0,0,.65),
+    0 0 calc(10px + var(--charge)*30px) -2px var(--spell)}
+  .spellText{min-width:0}
+  #spellName{font-family:Cinzel,Georgia,serif;font-size:19px;font-weight:700;letter-spacing:.07em;color:#ffe9b0;
+    text-shadow:0 0 14px var(--spell)}
+  #spellHint{font-size:13.5px;color:#e8dcc0;line-height:1.24;margin-top:1px}
+  #chargeWrap{height:7px;border:1px solid rgba(216,164,65,.55);border-radius:4px;margin-top:7px;overflow:hidden;background:rgba(0,0,0,.5)}
+  #chargeBar{height:100%;width:0%;border-radius:4px;
+    background:linear-gradient(90deg,var(--spell),#fff3d0);
+    box-shadow:0 0 10px var(--spell);transition:width .05s linear}
+  #controls{display:flex;flex-direction:column;gap:7px;align-items:flex-end;pointer-events:auto}
+  .btnRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:660px}
+  .hbtn{background:linear-gradient(180deg,rgba(30,36,62,.88),rgba(16,18,34,.88));color:#ffe9b0;
+    border:1px solid rgba(216,164,65,.6);border-radius:9px;padding:6px 12px;font-size:13.5px;
+    font-weight:600;letter-spacing:.03em;min-height:32px;
+    box-shadow:inset 0 1px 0 rgba(255,224,160,.16),0 3px 10px rgba(0,0,0,.4);
+    transition:transform .12s,border-color .12s,box-shadow .12s}
+  .hbtn:hover{border-color:#ffd98a;color:#fff3d6;transform:translateY(-1px);
+    box-shadow:0 0 14px -2px rgba(255,200,90,.55),inset 0 1px 0 rgba(255,224,160,.25)}
+  .hbtn:active{transform:translateY(0) scale(.97)}
+  .hbtn.on{background:linear-gradient(180deg,#9a6414,#65400c);color:#fff7e0;
+    box-shadow:0 0 16px -2px rgba(251,191,36,.7)}
+  #scorePlate{--spark:#7dd3fc;padding:6px 14px;pointer-events:auto;text-align:center}
+  #scorePlate svg{width:19px;height:19px;vertical-align:-4px;margin-right:6px;
+    filter:drop-shadow(0 0 6px #38bdf8)}
+  #scorePlate b{font-size:19px;color:#eaf6ff;display:inline;line-height:1;margin-right:7px;
+    text-shadow:0 0 10px rgba(125,211,252,.8)}
+  #scorePlate span{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:#a8c6de}
+  #scorePlate.pop{animation:scorePop .55s cubic-bezier(.2,1.6,.36,1)}
+  @keyframes scorePop{0%{transform:scale(1)}35%{transform:scale(1.16)}100%{transform:scale(1)}}
   /* ---------- barra sigilli: IN ALTO, mai davanti alle mani ---------- */
   #sealBar{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:21;
-    padding:6px 14px 7px;text-align:center;display:none;max-width:min(560px,calc(100vw - 620px))}
+    padding:8px 16px 9px;text-align:center;display:none;max-width:min(580px,calc(100vw - 640px))}
   #sealBar.on{display:block}
-  #sealTitle{font-family:Cinzel,Georgia,serif;font-size:12.5px;letter-spacing:.14em;color:#ffd98a;margin-bottom:3px;white-space:nowrap}
-  #sealSteps{display:flex;gap:7px;justify-content:center;align-items:center}
-  .sealStep{width:56px;padding:3px 0 2px;border:1px solid rgba(216,164,65,.4);border-radius:8px;background:rgba(0,0,0,.3);color:#cdb083}
-  .sealStep svg{width:20px;height:20px}
-  .sealStep div{font-size:10.5px;white-space:nowrap;font-weight:700;letter-spacing:.05em;line-height:1.1}
-  .sealStep.done{border-color:#fbbf24;color:#ffe9b0;background:rgba(146,90,10,.45);box-shadow:0 0 14px rgba(251,191,36,.45)}
-  .sealStep.next{border-color:#fff0c0;color:#fff7e0;animation:pulse 1s infinite alternate}
-  @keyframes pulse{from{box-shadow:0 0 4px rgba(255,220,140,.2)}to{box-shadow:0 0 16px rgba(255,220,140,.65)}}
-  #sealMeta{margin-top:3px;font-size:12.5px;color:#e8d5ae;font-variant-numeric:tabular-nums;white-space:nowrap}
-  #sealPad{display:flex;gap:4px;justify-content:center;margin-top:4px}
-  .sealPadBtn{background:rgba(0,0,0,.35);border:1px solid rgba(216,164,65,.45);color:#e8d5ae;border-radius:7px;
-    padding:2px 7px;font-size:11.5px;font-weight:600;min-height:24px}
-  .sealPadBtn:hover{border-color:#ffd98a;color:#fff3d6}
+  #sealBar.ready{border-color:#ffe9a8;
+    box-shadow:0 0 34px -4px rgba(251,191,36,.85),inset 0 0 30px rgba(251,191,36,.22);
+    animation:readyWave 1.1s ease-in-out infinite alternate}
+  @keyframes readyWave{from{filter:brightness(1)}to{filter:brightness(1.22)}}
+  #sealBar.shake{animation:sealShake .32s ease-in-out}
+  @keyframes sealShake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 6px))}
+    75%{transform:translateX(calc(-50% + 6px))}}
+  #sealTitle{font-family:Cinzel,Georgia,serif;font-size:13px;letter-spacing:.18em;color:#ffd98a;
+    margin-bottom:5px;white-space:nowrap;text-shadow:0 0 12px rgba(255,180,60,.55)}
+  #sealSteps{display:flex;gap:8px;justify-content:center;align-items:center}
+  .sealStep{position:relative;width:64px;padding:5px 0 4px;border:1px solid rgba(216,164,65,.4);
+    border-radius:10px;background:radial-gradient(circle at 50% 30%,rgba(56,90,150,.28),rgba(0,0,0,.42));
+    color:#cdb083;transition:border-color .15s,color .15s}
+  .sealStep svg{width:30px;height:30px}
+  .sealStep div{font-size:11px;white-space:nowrap;font-weight:700;letter-spacing:.06em;line-height:1.1}
+  .sealStep.done{border-color:#fbbf24;color:#ffe9b0;
+    background:radial-gradient(circle at 50% 30%,rgba(251,191,36,.42),rgba(90,52,6,.5));
+    box-shadow:0 0 18px rgba(251,191,36,.55)}
+  .sealStep.done svg{filter:drop-shadow(0 0 6px rgba(251,191,36,.9))}
+  .sealStep.next{border-color:#fff0c0;color:#fff7e0;animation:nextPulse .8s ease-in-out infinite alternate}
+  @keyframes nextPulse{from{box-shadow:0 0 5px rgba(255,220,140,.25);transform:scale(1)}
+    to{box-shadow:0 0 20px rgba(255,220,140,.75);transform:scale(1.06)}}
+  .sealStep.burst{animation:sealBurst .6s cubic-bezier(.2,1.5,.36,1)}
+  @keyframes sealBurst{0%{transform:scale(1.45);filter:brightness(2.1)}
+    55%{transform:scale(.96);filter:brightness(1.35)}100%{transform:scale(1);filter:none}}
+  .sealArrow{color:#d8a441;font-size:18px;text-shadow:0 0 8px rgba(216,164,65,.8)}
+  #sealMeta{margin-top:5px;font-size:13px;color:#e8dcc0;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #sealPad{display:flex;gap:5px;justify-content:center;margin-top:6px;flex-wrap:wrap}
+  .sealPadBtn{display:inline-flex;align-items:center;gap:5px;background:rgba(8,10,22,.55);
+    border:1px solid rgba(216,164,65,.45);color:#e8dcc0;border-radius:8px;
+    padding:3px 9px;font-size:12px;font-weight:600;min-height:27px;transition:border-color .12s,transform .12s}
+  .sealPadBtn svg{width:17px;height:17px}
+  .sealPadBtn:hover{border-color:#ffd98a;color:#fff3d6;transform:translateY(-1px)}
   .sealPadBtn kbd{color:#ffd98a;font-family:inherit}
   /* ---------- anteprima webcam ---------- */
-  #camWrap{position:fixed;right:12px;top:64px;z-index:19;width:188px;padding:5px;display:none;opacity:.94}
+  #camWrap{position:fixed;right:12px;top:66px;z-index:19;width:192px;padding:6px;display:none;opacity:.95}
   #camWrap.on{display:block}
   /* Anteprime su CANVAS (calibrazione e partita): l'elemento video vero
      non si vede mai, non si sposta mai nel DOM e non cambia mai misura.
@@ -74,49 +151,83 @@
      congelare il flusso sul fotogramma dell'utente dopo ~2 secondi:
      regressione dei pass anti-nero/anti-freeze, all'inizio non c'era. */
   #camPreviewBox{position:relative;width:100%;aspect-ratio:4/3;background:#000;
-    border-radius:6px;overflow:hidden}
+    border-radius:7px;overflow:hidden;border:1px solid rgba(125,211,252,.35)}
   #camCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;background:#000}
   #camVideo{position:fixed;left:0;bottom:0;width:320px;height:240px;opacity:0;
     pointer-events:none;z-index:-1}
-  #camLabel{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#cdb083;text-align:center;padding-top:3px}
-  #handStatus{position:fixed;left:12px;top:64px;z-index:19;padding:6px 11px;font-size:14px;display:none;min-width:196px}
+  #camLabel{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#a8c6de;text-align:center;padding-top:4px}
+  /* ---------- lettura mani: posa + confidenza + 5 dita ---------- */
+  #handStatus{position:fixed;left:12px;top:66px;z-index:19;padding:8px 12px 7px;font-size:14px;
+    display:none;width:252px}
   #handStatus.on{display:block}
-  .handRow{display:flex;align-items:center;gap:6px;line-height:1.45;white-space:nowrap}
-  .handRow .handName{color:#cdb083;font-size:12px;letter-spacing:.08em;text-transform:uppercase;width:52px}
-  .handRow .gestLabel{font-weight:700;color:#ffe9b0;min-width:104px}
-  .handRow .gestLabel.open{color:#7ee787}
-  .openMeter{display:inline-block;width:42px;height:5px;border-radius:3px;background:rgba(0,0,0,.55);
-    border:1px solid rgba(216,164,65,.45);overflow:hidden;vertical-align:middle}
-  .openMeter i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#b45309,#fbbf24,#7ee787)}
-  #handStatus .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#5b4632;vertical-align:middle;flex:none}
-  #handStatus .dot.ok{background:#7ee787;box-shadow:0 0 8px #7ee787}
-  /* ---------- toast: striscia in alto, sotto i sigilli, fuori dalle mani ---------- */
-  #toast{position:fixed;left:50%;top:150px;transform:translate(-50%,0);z-index:30;padding:7px 20px;text-align:center;
-    font-family:Cinzel,Georgia,serif;font-size:19px;font-weight:700;letter-spacing:.07em;color:#ffe9b0;
-    opacity:0;pointer-events:none;transition:opacity .25s;max-width:88vw}
-  #toast small{display:block;font-family:Rajdhani,sans-serif;font-size:13.5px;letter-spacing:.04em;color:#e8d5ae;margin-top:1px}
-  #errBox{position:fixed;left:12px;top:150px;z-index:60;max-width:70vw;padding:10px 14px;display:none;
+  #handStatus .hsTitle{font-family:Cinzel,Georgia,serif;font-size:10.5px;letter-spacing:.22em;
+    color:#9fd8f5;text-transform:uppercase;margin-bottom:4px}
+  .handBlock{padding:4px 0 5px}
+  .handBlock+.handBlock{border-top:1px solid rgba(216,164,65,.22)}
+  .handRow{display:flex;align-items:center;gap:7px;line-height:1.35;white-space:nowrap}
+  .handRow .handName{color:#a8c6de;font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;width:56px;flex:none}
+  .handRow .gestLabel{font-weight:700;color:#ffe9b0;font-size:14.5px;overflow:hidden;text-overflow:ellipsis}
+  .handRow .gestLabel.open{color:#8ff0a4;text-shadow:0 0 10px rgba(110,240,150,.55)}
+  .handRow .gestLabel.uncertain{color:#f0b48a}
+  .confBadge{margin-left:auto;flex:none;font-size:12px;font-weight:700;color:#0d1020;
+    background:linear-gradient(180deg,#ffe9a8,#d8a441);border-radius:20px;padding:0 8px;line-height:1.55;
+    font-variant-numeric:tabular-nums;box-shadow:0 0 10px -2px rgba(251,191,36,.8)}
+  .confBadge.low{background:linear-gradient(180deg,#cbd5e1,#7d8aa0);box-shadow:none}
+  .fingerRow{display:flex;align-items:flex-end;gap:7px;margin:3px 0 1px 63px}
+  .fingerPips{display:flex;gap:5px;align-items:flex-end}
+  .fingerPips i{display:block;width:11px;height:17px;border-radius:6px 6px 4px 4px;
+    border:1px solid rgba(216,164,65,.5);background:rgba(0,0,0,.55);
+    transform-origin:50% 100%;transition:background .1s,box-shadow .1s}
+  .fingerPips i:first-child{height:13px;transform:rotate(-24deg)}
+  .fingerPips i.on{background:linear-gradient(180deg,#bfe9ff,#38bdf8 55%,#1d6fb8);
+    border-color:#bfe9ff;box-shadow:0 0 9px rgba(56,189,248,.85)}
+  .fingerPips i.mid{background:linear-gradient(180deg,rgba(255,217,138,.75),rgba(180,120,30,.75));
+    border-color:rgba(255,217,138,.8)}
+  .fingerLabels{display:flex;gap:5px}
+  .fingerLabels span{width:11px;text-align:center;font-size:9px;color:#8fa8bf;line-height:1}
+  .rawHint{font-size:11.5px;color:#f0c98a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #handStatus .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4a3a28;vertical-align:middle;flex:none}
+  #handStatus .dot.ok{background:#7ee787;box-shadow:0 0 9px #7ee787}
+  /* ---------- toast epico, in alto fuori dalle mani ---------- */
+  #toast{position:fixed;left:50%;top:158px;transform:translate(-50%,0);z-index:30;padding:9px 30px;text-align:center;
+    font-family:Cinzel,Georgia,serif;font-size:20px;font-weight:700;letter-spacing:.09em;color:#ffe9b0;
+    text-shadow:0 0 16px rgba(255,180,60,.6);
+    opacity:0;pointer-events:none;transition:opacity .3s;max-width:88vw}
+  #toast::before,#toast::after{content:"";position:absolute;top:50%;width:9px;height:9px;
+    background:linear-gradient(135deg,#ffe9a8,#c98f2e);transform:translateY(-50%) rotate(45deg);
+    box-shadow:0 0 10px rgba(251,191,36,.9);border:0}
+  #toast::before{left:11px}#toast::after{right:11px;left:auto;bottom:auto}
+  #toast.show{animation:toastIn .48s cubic-bezier(.2,1.45,.36,1)}
+  @keyframes toastIn{0%{transform:translate(-50%,-14px) scale(.9);letter-spacing:.3em}
+    100%{transform:translate(-50%,0) scale(1);letter-spacing:.09em}}
+  #toast small{display:block;font-family:Rajdhani,sans-serif;font-size:13.5px;letter-spacing:.04em;color:#e8dcc0;margin-top:2px}
+  #errBox{position:fixed;left:12px;top:158px;z-index:60;max-width:70vw;padding:10px 14px;display:none;
     background:rgba(90,10,10,.92);border:1px solid #f87171;border-radius:8px;font-size:14px;color:#fecaca}
   /* ---------- pannelli (start / calibrazione / libro) ---------- */
   .overlay{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(ellipse at center,rgba(10,6,3,.25),rgba(10,6,3,.72));padding:16px}
+    background:radial-gradient(ellipse at center,rgba(8,8,20,.28),rgba(5,5,14,.76));padding:16px}
   .overlay.hidden{display:none}
   .panel{max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:30px 36px;text-align:center}
-  .panel h2{margin:0;font-family:Cinzel,Georgia,serif;font-size:44px;font-weight:900;letter-spacing:.24em;color:#ffd98a;
-    text-shadow:0 3px 18px rgba(255,160,40,.4)}
-  .panel .tag{font-size:17px;letter-spacing:.18em;text-transform:uppercase;color:#d9bd8a;margin:4px 0 14px}
-  .panel p{font-size:16.5px;line-height:1.45;color:#efe0c2;margin:8px 0}
+  .panel h2{margin:0;font-family:Cinzel,Georgia,serif;font-size:44px;font-weight:900;letter-spacing:.24em;
+    background:linear-gradient(180deg,#fff3d0,#ffd98a 45%,#c98f2e);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 3px 16px rgba(255,160,40,.4))}
+  .panel .tag{font-size:17px;letter-spacing:.18em;text-transform:uppercase;color:#9fd8f5;margin:5px 0 14px}
+  .panel p{font-size:16.5px;line-height:1.45;color:#efe4c8;margin:8px 0}
   .bigBtn{display:block;width:100%;margin:12px 0 0;padding:15px;font-size:19px;font-weight:700;letter-spacing:.05em;
-    border-radius:10px;border:1px solid #d8a441;color:#2a1804;
-    background:linear-gradient(180deg,#ffd98a,#d8a441);box-shadow:0 6px 20px rgba(216,164,65,.35)}
-  .bigBtn:hover{filter:brightness(1.07)}
-  .ghostBtn{display:block;width:100%;margin:10px 0 0;padding:13px;font-size:17px;font-weight:600;border-radius:10px;
-    border:1px solid rgba(216,164,65,.7);color:#ffe9b0;background:rgba(0,0,0,.35)}
-  .ghostBtn:hover{border-color:#ffd98a}
-  .privacy{font-size:13.5px!important;color:#bfa67e!important}
+    border-radius:11px;border:1px solid #e8bc62;color:#2a1804;
+    background:linear-gradient(180deg,#ffeec0,#e8bc62 55%,#c98f2e);
+    box-shadow:0 6px 22px rgba(216,164,65,.4),inset 0 1px 0 #fffbe8;
+    transition:transform .12s,filter .12s}
+  .bigBtn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .ghostBtn{display:block;width:100%;margin:10px 0 0;padding:13px;font-size:17px;font-weight:600;border-radius:11px;
+    border:1px solid rgba(125,211,252,.55);color:#dff2ff;background:rgba(10,16,34,.55);
+    transition:border-color .12s,box-shadow .12s}
+  .ghostBtn:hover{border-color:#7dd3fc;box-shadow:0 0 16px -4px rgba(56,189,248,.8)}
+  .privacy{font-size:13.5px!important;color:#b8c4d4!important}
   .calibSteps{text-align:left;margin:16px auto 4px;max-width:520px;font-size:17px;line-height:1.5}
-  .calibSteps li{margin:7px 0;color:#efe0c2}
-  .calibSteps li .st{float:right;font-weight:700;color:#8a7350}
+  .calibSteps li{margin:7px 0;color:#efe4c8}
+  .calibSteps li .st{float:right;font-weight:700;color:#8a9ab0}
   .calibSteps li .st.ok{color:#7ee787}
   .camError{margin:16px auto 4px;max-width:560px;text-align:left;padding:16px 18px;border-radius:10px;
     background:rgba(90,16,10,.55);border:1px solid rgba(248,113,113,.75)}
@@ -125,55 +236,95 @@
   .camError p{font-size:15.5px;line-height:1.45;color:#ffe4d6;margin:7px 0 0}
   .camError .camErrorTech{font-size:12.5px;color:#f0b8a8;font-family:Consolas,"Courier New",monospace;word-break:break-word}
   .camError .bigBtn{margin-top:14px}
-  /* anteprima dentro la calibrazione: l'utente deve VEDERE la sua camera
-     (e accorgersi subito se e nera) prima di entrare in partita */
   #calibVideoWrap{margin:14px auto 2px;max-width:430px}
   #calibVideoSlot{width:100%;aspect-ratio:4/3;border-radius:10px;background:#000;
     border:1px solid rgba(216,164,65,.6);overflow:hidden}
   #calibCanvas{width:100%;height:100%;display:block;background:#000}
   #calibVideoState{font-size:14px;color:#d9bd8a;margin-top:5px;min-height:18px}
-  /* libro */
-  #bookPanel{max-width:1040px;text-align:left}
-  #bookPanel h2{font-size:32px;text-align:center}
+  /* ---------- Libro Magico ---------- */
+  #bookPanel{max-width:1060px;text-align:left}
+  #bookPanel h2{font-size:34px;text-align:center}
   #bookPanel .tag{text-align:center}
-  .bookSec{font-family:Cinzel,Georgia,serif;font-size:18px;letter-spacing:.16em;color:#ffd98a;margin:20px 0 10px;
-    border-bottom:1px solid rgba(216,164,65,.4);padding-bottom:5px}
-  .cardGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-  .card{border:1px solid rgba(216,164,65,.45);border-radius:10px;padding:13px 15px;background:rgba(0,0,0,.32);
-    cursor:pointer;text-align:left;color:#efe0c2;width:100%}
-  .card:hover{border-color:#ffd98a}
-  .card.sel{border-color:#fbbf24;background:rgba(146,90,10,.35);box-shadow:0 0 16px rgba(251,191,36,.35)}
-  .card h3{margin:0 0 4px;font-family:Cinzel,Georgia,serif;font-size:19px;letter-spacing:.05em;display:flex;align-items:center;gap:9px}
-  .card h3 svg{width:24px;height:24px;flex:none}
-  .card .key{margin-left:auto;font-size:12px;border:1px solid rgba(216,164,65,.6);border-radius:5px;padding:1px 7px;color:#ffd98a;font-family:Rajdhani}
-  .card .gesture{font-size:14.5px;color:#ffd98a;line-height:1.35}
-  .card .effect{font-size:14.5px;color:#e0cda6;line-height:1.35;margin-top:3px}
-  .card .seq{display:flex;gap:6px;align-items:center;margin:5px 0 2px;color:#ffd98a;font-weight:700;font-size:14px;flex-wrap:wrap}
-  .card .seq svg{width:18px;height:18px;vertical-align:-3px}
-  .card .mastery{font-size:13px;color:#bfa67e;margin-top:5px}
+  .bookSec{font-family:Cinzel,Georgia,serif;font-size:18px;letter-spacing:.18em;color:#ffd98a;margin:22px 0 11px;
+    border-bottom:1px solid rgba(216,164,65,.4);padding-bottom:6px;
+    text-shadow:0 0 12px rgba(255,180,60,.45)}
+  .cardGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:13px}
+  .card{--spell:#f59e0b;position:relative;display:flex;gap:14px;align-items:flex-start;
+    border:1px solid rgba(216,164,65,.42);border-radius:14px;padding:14px 15px;
+    background:linear-gradient(150deg,rgba(22,28,52,.72),rgba(8,10,22,.78));
+    cursor:pointer;text-align:left;color:#efe4c8;width:100%;
+    transition:border-color .15s,transform .15s,box-shadow .15s}
+  .card:hover{border-color:#ffd98a;transform:translateY(-2px);
+    box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 20px -6px var(--spell)}
+  .card.sel{border-color:#fbbf24;
+    background:linear-gradient(150deg,rgba(80,54,12,.62),rgba(14,12,26,.85));
+    box-shadow:0 0 24px -4px var(--spell),inset 0 0 24px rgba(251,191,36,.14)}
+  .cardIcon{position:relative;width:78px;height:78px;flex:none;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 36%,rgba(255,255,255,.14),rgba(4,6,14,.8) 74%);
+    box-shadow:inset 0 0 0 1px rgba(216,164,65,.55),inset 0 0 20px rgba(0,0,0,.7),0 0 18px -5px var(--spell)}
+  .cardIcon::before{content:"";position:absolute;inset:-5px;border-radius:50%;
+    border:1px dashed rgba(216,164,65,.55);animation:runeSpin 30s linear infinite}
+  .cardIcon svg{width:54px;height:54px;filter:drop-shadow(0 0 8px var(--spell))}
+  .cardBody{min-width:0;flex:1}
+  .card h3{margin:1px 0 4px;font-family:Cinzel,Georgia,serif;font-size:19px;letter-spacing:.05em;
+    display:flex;align-items:center;gap:9px}
+  .card .key{margin-left:auto;font-size:12px;border:1px solid rgba(216,164,65,.6);border-radius:5px;
+    padding:1px 8px;color:#ffd98a;font-family:Rajdhani;flex:none}
+  .card .gesture{font-size:14.5px;color:#ffd98a;line-height:1.36}
+  .card .effect{font-size:14.5px;color:#d8e2ee;line-height:1.36;margin-top:3px}
+  .card .seq{display:flex;gap:5px;align-items:center;margin:6px 0 3px;color:#ffd98a;
+    font-weight:700;font-size:13.5px;flex-wrap:wrap}
+  .seqChip{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(216,164,65,.45);
+    border-radius:20px;padding:2px 10px 2px 5px;background:rgba(0,0,0,.35)}
+  .seqChip svg{width:21px;height:21px}
+  .card .mastery{font-size:13px;color:#b8c4d4;margin-top:6px}
+  @media (prefers-reduced-motion:reduce){
+    .ringRunes,.ringRunesRev,.cardIcon::before,.sealStep.next,#sealBar.ready,
+    #spellPlate.charging .runeRing{animation:none}
+  }
   @media (max-width:1240px){
-    /* finestra ridotta: sigilli sotto la riga titolo/FPS, sempre in alto */
-    #sealBar{top:62px;max-width:94vw}
-    #toast{top:196px}
-    #handStatus{top:62px}
-    #camWrap{top:62px}
+    #sealBar{top:64px;max-width:94vw}
+    #toast{top:202px}
+    #handStatus{top:64px}
+    #camWrap{top:64px}
   }
   @media (max-width:820px){
     #brand h1{font-size:15px}#brand p{display:none}
     #perf{gap:8px;padding:5px 8px}.perfBox{min-width:46px}.perfBox b{font-size:16px}
-    #spellPlate{max-width:52vw;padding:7px 10px}#spellName{font-size:15px}#spellHint{font-size:12px}
-    #camWrap{width:128px;top:56px}#handStatus{top:56px;font-size:12.5px;min-width:0;padding:5px 8px}
-    .handRow .handName{display:none}.handRow .gestLabel{min-width:88px}.openMeter{width:30px}
-    #sealBar{top:56px;width:96vw;padding:5px 8px 6px}
+    #spellPlate{max-width:56vw;padding:7px 10px 8px 7px;gap:8px}
+    .runeRing{width:58px;height:58px}#spellIcon{inset:11px}#spellIcon svg{width:32px;height:32px}
+    #spellName{font-size:15px}#spellHint{font-size:12px}
+    #camWrap{width:128px;top:58px}
+    #handStatus{top:58px;width:196px;padding:6px 9px}
+    .handRow .handName{display:none}.fingerRow{margin-left:16px}
+    #sealBar{top:58px;width:96vw;padding:6px 8px 7px}
+    .sealStep{width:54px}.sealStep svg{width:24px;height:24px}
     #sealMeta{white-space:normal}
-    #toast{top:214px;font-size:16px}
+    #toast{top:222px;font-size:16px;padding:8px 24px}
     .hbtn{font-size:12px;padding:5px 8px}
     .panel{padding:20px}.panel h2{font-size:30px}
     #scorePlate{display:none}
+    .cardIcon{width:60px;height:60px}.cardIcon svg{width:42px;height:42px}
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<radialGradient id="gradFire" cx="50%" cy="42%" r="65%"><stop offset="0%" stop-color="#fff7d6"/><stop offset="38%" stop-color="#fbbf24"/><stop offset="72%" stop-color="#f97316"/><stop offset="100%" stop-color="#b91c1c"/></radialGradient>
+<linearGradient id="gradBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#93c5fd"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
+<linearGradient id="gradWind" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ecfeff"/><stop offset="55%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>
+<linearGradient id="gradIce" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#a5e3ff"/><stop offset="100%" stop-color="#0369a1"/></linearGradient>
+<radialGradient id="gradTele" cx="50%" cy="45%" r="60%"><stop offset="0%" stop-color="#f5f3ff"/><stop offset="45%" stop-color="#c4b5fd"/><stop offset="100%" stop-color="#6d28d9"/></radialGradient>
+<radialGradient id="gradMeteor" cx="42%" cy="40%" r="68%"><stop offset="0%" stop-color="#fff7d6"/><stop offset="40%" stop-color="#fb923c"/><stop offset="78%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/></radialGradient>
+<radialGradient id="gradSfera" cx="50%" cy="42%" r="65%"><stop offset="0%" stop-color="#ffffff"/><stop offset="42%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#1d4ed8"/></radialGradient>
+<linearGradient id="gradBlade" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#64748b"/><stop offset="55%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>
+<linearGradient id="gradWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e7c48a"/><stop offset="100%" stop-color="#8a5a24"/></linearGradient>
+<linearGradient id="gradShuriken" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient>
+<linearGradient id="gradGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff3d0"/><stop offset="55%" stop-color="#e8bc62"/><stop offset="100%" stop-color="#a8731c"/></linearGradient>
+<linearGradient id="gradPalm" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe9c4"/><stop offset="100%" stop-color="#d99a4e"/></linearGradient>
+</defs></svg>
+<div id="fxEdges"></div>
 <div id="scene"></div>
 
 <div id="hudTop">
@@ -185,9 +336,18 @@
   </div>
 </div>
 
-<div id="handStatus" class="plate" title="Cosa il gioco legge dalle tue mani: posa e apertura delle dita">
-  <div class="handRow"><span class="dot" id="dotL"></span><span class="handName">Sinistra</span><span class="gestLabel" id="gestL">non vista</span><span class="openMeter"><i id="openL"></i></span></div>
-  <div class="handRow"><span class="dot" id="dotR"></span><span class="handName">Destra</span><span class="gestLabel" id="gestR">non vista</span><span class="openMeter"><i id="openR"></i></span></div>
+<div id="handStatus" class="plate" title="Cosa il gioco legge dalle tue mani: posa, confidenza e stato delle cinque dita">
+  <div class="hsTitle">Lettura mani</div>
+  <div class="handBlock">
+    <div class="handRow"><span class="dot" id="dotL"></span><span class="handName">Sinistra</span><span class="gestLabel" id="gestL">non vista</span><span class="confBadge low" id="confL">–</span></div>
+    <div class="fingerRow"><span class="fingerPips" id="fingersL"><i></i><i></i><i></i><i></i><i></i></span><span class="rawHint" id="rawL"></span></div>
+    <div class="fingerRow" style="margin-top:1px"><span class="fingerLabels"><span>P</span><span>I</span><span>M</span><span>A</span><span>m</span></span></div>
+  </div>
+  <div class="handBlock">
+    <div class="handRow"><span class="dot" id="dotR"></span><span class="handName">Destra</span><span class="gestLabel" id="gestR">non vista</span><span class="confBadge low" id="confR">–</span></div>
+    <div class="fingerRow"><span class="fingerPips" id="fingersR"><i></i><i></i><i></i><i></i><i></i></span><span class="rawHint" id="rawR"></span></div>
+    <div class="fingerRow" style="margin-top:1px"><span class="fingerLabels"><span>P</span><span>I</span><span>M</span><span>A</span><span>m</span></span></div>
+  </div>
 </div>
 
 <div id="camWrap" class="plate">
@@ -209,12 +369,25 @@
 
 <div id="hudBottom">
   <div id="spellPlate" class="plate">
-    <div id="spellName">Esplosione</div>
-    <div id="spellHint"></div>
-    <div id="chargeWrap"><div id="chargeBar"></div></div>
+    <div class="runeRing" id="runeRing">
+      <svg class="ringSvg" viewBox="0 0 100 100" aria-hidden="true">
+        <g class="ringRunes"><circle cx="50" cy="50" r="47" fill="none" stroke="rgba(216,164,65,.75)" stroke-width="1.6" stroke-dasharray="3 5.2"/></g>
+        <g class="ringRunesRev"><circle cx="50" cy="50" r="41.5" fill="none" stroke="rgba(125,211,252,.55)" stroke-width="1.2" stroke-dasharray="10 6 2 6"/></g>
+        <circle cx="50" cy="50" r="44.5" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="4"/>
+        <circle id="chargeRingArc" cx="50" cy="50" r="44.5" fill="none" stroke="#f59e0b" stroke-width="4"
+          stroke-linecap="round" stroke-dasharray="279.6" stroke-dashoffset="279.6"
+          transform="rotate(-90 50 50)"/>
+      </svg>
+      <div id="spellIcon"></div>
+    </div>
+    <div class="spellText">
+      <div id="spellName">Esplosione</div>
+      <div id="spellHint"></div>
+      <div id="chargeWrap"><div id="chargeBar"></div></div>
+    </div>
   </div>
   <div id="controls">
-    <div id="scorePlate" class="plate"><b id="scoreVal">0</b><span>Cristalli colpiti</span></div>
+    <div id="scorePlate" class="plate"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 L34 18 L28 44 L20 44 L14 18 Z" fill="url(#gradIce)" stroke="#dff4ff" stroke-width="1.6"/><path d="M14 18 H34 M24 4 L21 18 L24 44 M24 4 L28 18" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.3"/></svg><b id="scoreVal">0</b><span>Cristalli colpiti</span></div>
     <div class="btnRow">
       <button class="hbtn" id="btnCam">Attiva webcam</button>
       <button class="hbtn" id="btnBook">Libro Magico (B)</button>
@@ -314,78 +487,183 @@ var now=function(){return performance.now();};
 var FINGERS=[
   {name:'indice',mcp:5,pip:6,dip:7,tip:8},{name:'medio',mcp:9,pip:10,dip:11,tip:12},
   {name:'anulare',mcp:13,pip:14,dip:15,tip:16},{name:'mignolo',mcp:17,pip:18,dip:19,tip:20}];
-/* Apertura di un dito 0..1 da tre misure normalizzate sulla mano stessa,
-   quindi robuste a distanza, inclinazione e scorcio prospettico:
-   - rettilineita': distanza nocca->punta diviso la lunghezza dei tre
-     segmenti (1 = dito dritto, ~0.35 = dito ripiegato a pugno);
-   - angolo alla nocca intermedia (pip): dritto = 1, piegato a 90 = 0.5;
-   - portata: quanto la punta si allontana dal polso rispetto alla nocca.
-   Un palmo aperto vero ma non iperesteso, con la mano inclinata, sta
-   intorno a 0.55-0.75: le soglie sotto lo prendono senza pretendere
-   dita da ballerina. Un pugno vero sta sotto 0.35. */
-function fingerOpenness(lm,f){
-  var mcp=lm[f.mcp],pip=lm[f.pip],dip=lm[f.dip],tip=lm[f.tip],wrist=lm[0];
-  var seg=dist2d(mcp,pip)+dist2d(pip,dip)+dist2d(dip,tip);
-  var straight=dist2d(mcp,tip)/Math.max(seg,0.0001);
-  var ax=mcp.x-pip.x,ay=mcp.y-pip.y,bx=tip.x-pip.x,by=tip.y-pip.y;
-  var la=Math.sqrt(ax*ax+ay*ay),lb=Math.sqrt(bx*bx+by*by);
-  var cos=(la>0.0001&&lb>0.0001)?clamp((ax*bx+ay*by)/(la*lb),-1,1):-1;
-  var extension=(-cos+1)/2; // 1 dritto, 0 ripiegato del tutto
-  var reach=dist2d(tip,wrist)/Math.max(dist2d(mcp,wrist),0.0001);
-  return clamp(
-    0.45*clamp((straight-0.38)/0.5,0,1)+
-    0.35*clamp((extension-0.25)/0.65,0,1)+
-    0.20*clamp((reach-1.02)/0.65,0,1),0,1);
+/* ============ classificatore pose: dita 3D + template con margine ============
+   Il problema da risolvere non e' lo smoothing della posizione: e'
+   DISTINGUERE le pose (palmo aperto contro due dita, ecc.). Per questo:
+   - ogni dito (pollice compreso) ha un punteggio continuo 0..1 calcolato
+     dagli ANGOLI ARTICOLARI 3D e dalla rettilineita' 3D della catena:
+     invarianti a rotazione del polso, inclinazione e scorcio (dita verso
+     la camera), dove le vecchie misure 2D collassavano;
+   - si usano i multiHandWorldLandmarks di MediaPipe quando la libreria li
+     fornisce (coordinate metriche 3D vere); altrimenti i landmark immagine
+     con y riscalata 0.75 (aspetto 4:3) e z come profondita' relativa.
+     Pipeline camera, acquisizione e invii ogni 33ms NON si toccano;
+   - ogni posa e' un template sulle 5 dita: vince solo se il match supera
+     la soglia E batte la seconda posa con margine, altrimenti «Incerto»
+     e nessuna mossa parte. Un palmo a meta' apertura non diventa ne'
+     palmo ne' due dita a caso;
+   - isteresi: la posa stabile corrente ha un piccolo bonus, cosi' un
+     palmo che trema non sfarfalla in due dita e viceversa;
+   - i punteggi dita sono mediati in modo adattivo (salto grande = gesto
+     voluto, segue subito; variazione piccola = rumore, viene assorbita)
+     e la posa stabile richiede il voto di 2 fotogrammi (confirmGesture).
+   Validato con test sintetico su landmark anatomici generati (rotazioni,
+   inclinazioni, dita verso camera, aperture parziali, rumore): matrice
+   di confusione palmo/due dita/indice/pugno/pinza/tre dita/corna. */
+/*POSE-CLASSIFIER-START*/
+function poseFlexionDeg(a,b,c){
+  var bax=a.x-b.x,bay=a.y-b.y,baz=a.z-b.z;
+  var bcx=c.x-b.x,bcy=c.y-b.y,bcz=c.z-b.z;
+  var la=Math.sqrt(bax*bax+bay*bay+baz*baz),lc=Math.sqrt(bcx*bcx+bcy*bcy+bcz*bcz);
+  if(la<1e-6||lc<1e-6)return 0;
+  var cos=clamp((bax*bcx+bay*bcy+baz*bcz)/(la*lc),-1,1);
+  return 180-Math.acos(cos)*180/Math.PI; // 0 = articolazione dritta
 }
-function classifyGesture(lm,prevName){
-  if(!lm||lm.length<21)return{name:'nessuna',extended:[],scores:[],openScore:0,palm:null};
-  var wrist=lm[0];
-  var scores=FINGERS.map(function(f){return fingerOpenness(lm,f);});
-  var extended=scores.map(function(s){return s>=0.5;});
-  var strong=scores.filter(function(s){return s>=0.55;}).length;
-  var medium=scores.filter(function(s){return s>=0.42;}).length;
-  var mean=(scores[0]+scores[1]+scores[2]+scores[3])/4;
-  var palm={x:(lm[0].x+lm[5].x+lm[9].x+lm[13].x+lm[17].x)/5,
-            y:(lm[0].y+lm[5].y+lm[9].y+lm[13].y+lm[17].y)/5};
-  var handSize=Math.max(dist2d(lm[9],wrist),0.001);
-  var isPinch=dist2d(lm[4],lm[8])<handSize*0.46&&dist2d(lm[8],wrist)>handSize*1.18&&scores[0]<0.78;
-  var name;
-  if(isPinch)name='pinch';
-  else if(scores[0]>=0.55&&scores[1]>=0.55&&scores[2]<=0.42&&scores[3]<=0.42)name='due-dita';
-  else if(scores[0]>=0.55&&scores[1]<=0.42&&scores[2]<=0.42&&scores[3]<=0.42)name='indice';
-  else if(strong===0&&mean<=0.42)name='pugno';
-  else if(strong>=3||(strong>=2&&medium>=3&&mean>=0.48)||mean>=0.56)name='aperta';
-  /* isteresi: chi e' gia' aperto resta aperto finche' non chiude davvero
-     (pugno/due-dita/indice qui sopra vincono sempre), cosi' un palmo che
-     trema o si inclina non sfarfalla tra aperta e incerta */
-  else if(prevName==='aperta'&&medium>=2&&mean>=0.42)name='aperta';
-  else if(medium===0)name='pugno';
-  else name='altra';
-  return{name:name,extended:extended,scores:scores,openScore:mean,palm:palm,handSize:handSize};
+function poseDist(a,b){
+  var dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z;
+  return Math.sqrt(dx*dx+dy*dy+dz*dz);
 }
-/* Conferma temporale anti-sfarfallio: un gesto nuovo diventa stabile
-   dopo 2 risultati uguali di fila e almeno ~30ms (a 25 FPS mani sono
-   circa 40ms, nessun ritardo percepibile; un singolo fotogramma
-   sbagliato non fa partire niente). La posa incerta 'altra' non
-   cancella il gesto stabile: durante una transizione pugno->aperta
-   l'apertura scatta una volta sola. Ritorna true se lo stabile cambia. */
+function poseRamp(x,lo,hi){return clamp((x-lo)/(hi-lo),0,1);}
+/* Landmark in 3D omogeneo: world landmark metrici se disponibili,
+   altrimenti immagine con y*0.75 (pixel quadrati a 640x480) e z relativa. */
+function posePoints3D(lm,worldLm){
+  var src=(worldLm&&worldLm.length>=21)?worldLm:lm;
+  var yScale=(src===worldLm)?1:0.75;
+  var P=[];
+  for(var i=0;i<21;i++)P.push({x:src[i].x,y:src[i].y*yScale,z:src[i].z||0});
+  return P;
+}
+/* Punteggio di estensione 0..1 di un dito lungo: angoli delle tre
+   articolazioni (peso maggiore alla falange media, la piu' discriminante
+   tra esteso e ripiegato) + rettilineita' nocca->punta in 3D. */
+function fingerExtension3D(P,f){
+  var flexMcp=poseFlexionDeg(P[0],P[f.mcp],P[f.pip]);
+  var flexPip=poseFlexionDeg(P[f.mcp],P[f.pip],P[f.dip]);
+  var flexDip=poseFlexionDeg(P[f.pip],P[f.dip],P[f.tip]);
+  var flexNorm=clamp(0.28*flexMcp/85+0.50*flexPip/105+0.22*flexDip/75,0,1);
+  var angleScore=Math.pow(clamp((1-flexNorm-0.10)/0.74,0,1),1.2);
+  var seg=poseDist(P[f.mcp],P[f.pip])+poseDist(P[f.pip],P[f.dip])+poseDist(P[f.dip],P[f.tip]);
+  var straight=poseDist(P[f.mcp],P[f.tip])/Math.max(seg,1e-6);
+  var straightScore=poseRamp(straight,0.42,0.94);
+  return clamp(0.62*angleScore+0.38*straightScore,0,1);
+}
+/* Pollice: articolazioni + rettilineita' + abduzione (quanto la punta si
+   allontana dalla nocca del mignolo, normalizzato sulla mano): un pollice
+   aperto sta lontano, uno che trattiene le dita o chiude il pugno no. */
+function thumbExtension3D(P,handSize3){
+  var flexCmc=poseFlexionDeg(P[0],P[1],P[2]);
+  var flexMcp=poseFlexionDeg(P[1],P[2],P[3]);
+  var flexIp=poseFlexionDeg(P[2],P[3],P[4]);
+  var flexNorm=clamp(0.34*flexCmc/55+0.38*flexMcp/75+0.28*flexIp/70,0,1);
+  var angleScore=Math.pow(clamp((1-flexNorm-0.08)/0.76,0,1),1.15);
+  var seg=poseDist(P[1],P[2])+poseDist(P[2],P[3])+poseDist(P[3],P[4]);
+  var straightScore=poseRamp(poseDist(P[1],P[4])/Math.max(seg,1e-6),0.45,0.95);
+  var abduct=poseRamp(poseDist(P[4],P[17])/Math.max(handSize3,1e-6),0.52,1.28);
+  return clamp(0.42*angleScore+0.24*straightScore+0.34*abduct,0,1);
+}
+function computeFingerStates(lm,worldLm){
+  var P=posePoints3D(lm,worldLm);
+  var handSize3=Math.max(poseDist(P[0],P[9]),1e-6);
+  var scores=[thumbExtension3D(P,handSize3)];
+  FINGERS.forEach(function(f){scores.push(fingerExtension3D(P,f));});
+  return{
+    scores:scores, // [pollice, indice, medio, anulare, mignolo] 0 piegato, 1 esteso
+    pinchDist:poseDist(P[4],P[8])/handSize3,
+    indexTipReach:poseDist(P[8],P[0])/handSize3,
+    palm:{x:(lm[0].x+lm[5].x+lm[9].x+lm[13].x+lm[17].x)/5,
+          y:(lm[0].y+lm[5].y+lm[9].y+lm[13].y+lm[17].y)/5},
+    handSize:Math.max(dist2d(lm[9],lm[0]),0.001)
+  };
+}
+/* Template pose sulle 5 dita: target 1 esteso / 0 piegato, con pesi.
+   Il pollice pesa meno: nel palmo puo' stare rilassato, nel pugno sta
+   sopra le dita — non deve decidere lui tra palmo e due dita, decidono
+   anulare e mignolo. */
+var POSE_TEMPLATES=[
+  {name:'aperta',  target:[1,1,1,1,1],       weight:[0.55,1,1,1,1]},
+  {name:'pugno',   target:[0.35,0,0,0,0],    weight:[0.35,1,1,1,1]},
+  {name:'due-dita',target:[0,1,1,0,0],       weight:[0.60,1,1,1,1]},
+  {name:'indice',  target:[0,1,0,0,0],       weight:[0.60,1,1,1,1]},
+  {name:'tre-dita',target:[0,1,1,1,0],       weight:[0.50,1,1,1,1]},
+  {name:'corna',   target:[0,1,0,0,1],       weight:[0.50,1,1,1,1]}
+];
+function poseMatch(scores,tpl){
+  var err=0,wSum=0;
+  for(var i=0;i<5;i++){err+=tpl.weight[i]*Math.abs(scores[i]-tpl.target[i]);wSum+=tpl.weight[i];}
+  return 1-err/wSum;
+}
+function classifyFromStates(st,prevName){
+  var ranked=POSE_TEMPLATES.map(function(tpl){
+    return{name:tpl.name,match:poseMatch(st.scores,tpl)};
+  });
+  /* Pinza: geometria dedicata. Punte di pollice e indice unite E punta
+     dell'indice lontana dal palmo (nel pugno le punte sono vicine al
+     palmo e tra loro distanti: non puo' travestirsi da pinza). Le altre
+     dita tese, come nella pinza naturale, danno un bonus. */
+  var pinchClose=poseRamp(0.54-st.pinchDist,0,0.34);
+  var pinchReach=poseRamp(st.indexTipReach,0.82,1.30);
+  var othersOpen=(st.scores[2]+st.scores[3]+st.scores[4])/3;
+  ranked.push({name:'pinch',
+    match:clamp(0.78*pinchClose*(0.35+0.65*pinchReach)+0.22*othersOpen*pinchClose,0,1)});
+  /* isteresi sulla posa stabile: bonus piccolo (ancora piu' piccolo dal
+     pugno, cosi' il rilascio pugno->palmo resta rapidissimo) */
+  ranked.forEach(function(r){
+    r.adjusted=r.match+(r.name===prevName?(prevName==='pugno'?0.015:0.035):0);
+  });
+  ranked.sort(function(a,b){return b.adjusted-a.adjusted;});
+  var best=ranked[0],second=ranked[1];
+  var margin=best.adjusted-second.adjusted;
+  var name=(best.match>=0.70&&margin>=0.07)?best.name:'altra';
+  var mean=(st.scores[1]+st.scores[2]+st.scores[3]+st.scores[4])/4;
+  return{name:name,bestName:best.name,confidence:best.match,margin:margin,
+    scores:st.scores.slice(),
+    extended:st.scores.map(function(s){return s>=0.55;}),
+    openScore:mean,palm:st.palm,handSize:st.handSize,pinchDist:st.pinchDist};
+}
+function classifyGesture(lm,worldLm,prevName,prevScores){
+  if(!lm||lm.length<21)
+    return{name:'nessuna',bestName:'nessuna',confidence:0,margin:0,scores:[0,0,0,0,0],
+      extended:[],openScore:0,palm:null,handSize:0.16};
+  var st=computeFingerStates(lm,worldLm);
+  if(prevScores&&prevScores.length===5){
+    /* media adattiva per dito: salto grande = gesto voluto (segue quasi
+       subito), tremolio piccolo = rumore MediaPipe (assorbito) */
+    st.scores=st.scores.map(function(s,i){
+      var d=Math.abs(s-prevScores[i]);
+      var alpha=d>0.45?0.86:(d>0.22?0.68:0.48);
+      return prevScores[i]+(s-prevScores[i])*alpha;
+    });
+  }
+  return classifyFromStates(st,prevName);
+}
+/* Voto temporale: la posa nuova diventa stabile dopo 2 fotogrammi
+   coerenti entro 170ms (a ~25 FPS mani: circa 40-80ms, nessun ritardo
+   percepibile; un fotogramma sbagliato non scatena niente). «Incerto»
+   non cancella la posa stabile ne' fa partire mosse, ma fa scadere un
+   candidato vecchio: niente conferme con fotogrammi non consecutivi.
+   Ritorna true se la posa stabile cambia. */
 function confirmGesture(st,raw,t){
-  if(raw===st.stableGesture){st.candidateGesture=raw;st.candidateCount=0;return false;}
+  if(raw===st.stableGesture){
+    st.candidateGesture=raw;st.candidateCount=0;st.candidateAt=t;return false;
+  }
   if(raw==='altra'||raw==='nessuna'){
-    if(t-(st.candidateSince||0)>220){st.candidateGesture=raw;st.candidateCount=0;}
+    if(t-(st.candidateAt||0)>150){st.candidateGesture=raw;st.candidateCount=0;}
     return false;
   }
-  if(st.candidateGesture!==raw){
-    st.candidateGesture=raw;st.candidateCount=1;st.candidateSince=t;return false;
+  if(st.candidateGesture!==raw||t-(st.candidateAt||0)>170){
+    st.candidateGesture=raw;st.candidateCount=1;st.candidateSince=t;st.candidateAt=t;
+    return false;
   }
-  st.candidateCount++;
-  if(st.candidateCount>=2&&t-st.candidateSince>=30){
+  st.candidateCount++;st.candidateAt=t;
+  if(st.candidateCount>=2){
     st.prevGesture=st.stableGesture;
     st.stableGesture=raw;st.gestureSince=t;st.candidateCount=0;
     return true;
   }
   return false;
 }
+/*POSE-CLASSIFIER-END*/
+
 /* MediaPipe assume immagine specchiata (selfie); noi gli diamo il frame
    grezzo della webcam, quindi l'etichetta va scambiata: così la mano
    destra VERA comanda la destra anatomica nel gioco. */
@@ -467,74 +745,164 @@ function thumbJoints(lm){
 }
 
 /* ============ Libro Magico: dati ============ */
-function svgIcon(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
+/* Icone disegnate a mano (SVG inline, gradienti nel defs in pagina):
+   ogni incantesimo ha la sua scena elementale, ogni sigillo la sua mano.
+   Niente asset esterni, niente emoji: solo vettori con glow CSS. */
+function svgWrap(inner){
+  return '<svg viewBox="0 0 48 48" aria-hidden="true">'+inner+'</svg>';
+}
+var SPELL_ICONS={
+  esplosione:'<circle cx="24" cy="24" r="19" fill="rgba(249,115,22,.16)"/>'+
+    '<path d="M24 3 L28 13 L38 7 L34 17 L45 16 L37 23 L46 29 L35 30 L40 40 L30 35 L27 46 L22 36 L13 43 L15 32 L4 34 L11 26 L2 20 L13 19 L9 8 L19 14 Z" fill="url(#gradFire)" opacity=".92"/>'+
+    '<circle cx="24" cy="24" r="10.5" fill="url(#gradFire)" stroke="#fff3d0" stroke-width="1.4"/>'+
+    '<circle cx="24" cy="24" r="5" fill="#fffbe8"/><circle cx="20.5" cy="20" r="1.8" fill="#ffffff"/>'+
+    '<circle cx="8" cy="10" r="1.6" fill="#fde68a"/><circle cx="41" cy="9" r="1.3" fill="#fde68a"/><circle cx="43" cy="39" r="1.6" fill="#fdba74"/>',
+  fulmine:'<circle cx="24" cy="24" r="19" fill="rgba(96,165,250,.15)"/>'+
+    '<path d="M27 3 L12 27 L21.5 27 L17 45 L36 19 L26 19 Z" fill="url(#gradBolt)" stroke="#eaf4ff" stroke-width="1.5" stroke-linejoin="round"/>'+
+    '<path d="M14 12 L8 18 L12 19 L7 26 M36 10 L41 15 L37 16 L42 22" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<circle cx="10" cy="36" r="1.5" fill="#bfdbfe"/><circle cx="39" cy="34" r="1.8" fill="#bfdbfe"/><circle cx="33" cy="42" r="1.2" fill="#dbeafe"/>',
+  vento:'<circle cx="24" cy="24" r="19" fill="rgba(125,211,252,.13)"/>'+
+    '<path d="M39 15 A16 16 0 1 0 41 30" fill="none" stroke="url(#gradWind)" stroke-width="4.4" stroke-linecap="round"/>'+
+    '<path d="M33 20 A9.5 9.5 0 1 0 34.5 29" fill="none" stroke="#bae6fd" stroke-width="3.6" stroke-linecap="round"/>'+
+    '<path d="M27.5 24.5 A3.6 3.6 0 1 0 28 27.5" fill="none" stroke="#f0f9ff" stroke-width="3" stroke-linecap="round"/>'+
+    '<path d="M4 12 H17 M2 20 H12 M6 40 H19" stroke="#7dd3fc" stroke-width="2.6" stroke-linecap="round" opacity=".85"/>',
+  ghiaccio:'<circle cx="24" cy="24" r="19" fill="rgba(56,189,248,.13)"/>'+
+    '<path d="M24 4 L31 17 L27.5 43 L20.5 43 L17 17 Z" fill="url(#gradIce)" stroke="#eaf7ff" stroke-width="1.5" stroke-linejoin="round"/>'+
+    '<path d="M13 14 L19 21 L17.5 40 L11 38 L9.5 22 Z" fill="url(#gradIce)" opacity=".82" stroke="#dff4ff" stroke-width="1.2" stroke-linejoin="round"/>'+
+    '<path d="M36 13 L39.5 23 L38 39 L31.5 40 L30 21 Z" fill="url(#gradIce)" opacity=".82" stroke="#dff4ff" stroke-width="1.2" stroke-linejoin="round"/>'+
+    '<path d="M24 4 L22.5 20 L24 43 M17 17 H31" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="1.2"/>'+
+    '<path d="M8 8 l1.8 1.8 M9.8 8 L8 9.8 M40 6 l1.8 1.8 M41.8 6 L40 7.8" stroke="#e0f2fe" stroke-width="1.4" stroke-linecap="round"/>',
+  telecinesi:'<circle cx="24" cy="26" r="18" fill="rgba(167,139,250,.14)"/>'+
+    '<ellipse cx="24" cy="26" rx="19" ry="7.5" fill="none" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="4 3.4" transform="rotate(-14 24 26)"/>'+
+    '<path d="M6 26 Q24 11 42 26 Q24 41 6 26 Z" fill="rgba(24,16,48,.85)" stroke="url(#gradTele)" stroke-width="2.2"/>'+
+    '<circle cx="24" cy="26" r="7.6" fill="url(#gradTele)"/><circle cx="24" cy="26" r="3.2" fill="#17102e"/>'+
+    '<circle cx="21.6" cy="23.4" r="1.7" fill="#ffffff"/>'+
+    '<path d="M24 3 L27.5 8.5 L24 13 L20.5 8.5 Z" fill="url(#gradIce)" stroke="#e9d5ff" stroke-width="1.1"/>',
+  meteora:'<circle cx="30" cy="31" r="16" fill="rgba(249,115,22,.15)"/>'+
+    '<path d="M22 22 L4 5 L13 7 L8 2 L18 9 L16 3 L25 14 Z" fill="url(#gradFire)" opacity=".9"/>'+
+    '<path d="M20 26 L6 14 L14 15 L10 9 L20 17 Z" fill="#fbbf24" opacity=".85"/>'+
+    '<circle cx="31" cy="32" r="12" fill="url(#gradMeteor)" stroke="#ffedd5" stroke-width="1.4"/>'+
+    '<circle cx="27" cy="29" r="2.6" fill="rgba(124,45,18,.55)"/><circle cx="35" cy="36" r="2" fill="rgba(124,45,18,.5)"/><circle cx="33" cy="27" r="1.4" fill="rgba(255,237,213,.8)"/>'+
+    '<circle cx="12" cy="30" r="1.5" fill="#fdba74"/><circle cx="7" cy="22" r="1.2" fill="#fde68a"/>',
+  sfera:'<circle cx="24" cy="24" r="19" fill="rgba(56,189,248,.14)"/>'+
+    '<circle cx="24" cy="24" r="15.5" fill="url(#gradSfera)" opacity=".9"/>'+
+    '<path d="M10 30 A15.5 15.5 0 0 1 33 10.5 M38 18 A15.5 15.5 0 0 1 15 37.5" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/>'+
+    '<path d="M16 31 A10 10 0 0 1 31 16 M32 26 A8.5 8.5 0 0 1 20 32.5" fill="none" stroke="#bae6fd" stroke-width="2.2" stroke-linecap="round"/>'+
+    '<circle cx="24" cy="24" r="4.6" fill="#ffffff"/><circle cx="24" cy="24" r="7.5" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.4"/>',
+  lama:'<circle cx="24" cy="24" r="19" fill="rgba(147,197,253,.13)"/>'+
+    '<path d="M10 38 L33 12 L42 5 L40 16 L17 40 Z" fill="url(#gradBlade)" stroke="#f1f5f9" stroke-width="1.4" stroke-linejoin="round"/>'+
+    '<path d="M14 34 L36 11" stroke="rgba(100,116,139,.75)" stroke-width="1.6"/>'+
+    '<path d="M8 31 L17 40 L13.5 43.5 L4.5 34.5 Z" fill="url(#gradGold)" stroke="#fff3d0" stroke-width="1"/>'+
+    '<path d="M30 5 L24 15 L28.5 15 L23 24" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<path d="M40 26 L35 33 L38.5 33 L34 40" fill="none" stroke="#bfdbfe" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+  fuoco:'<circle cx="24" cy="26" r="18" fill="rgba(249,115,22,.15)"/>'+
+    '<path d="M24 3 C27 12 38 17 38 29 A14 14 0 0 1 10 29 C10 20 17 16 18.5 9 C20.5 13 22.5 14.5 24.5 15 C23 10.5 23 6.5 24 3 Z" fill="url(#gradFire)"/>'+
+    '<path d="M24 17 C26.5 22 31 24.5 31 30.5 A7.5 7.5 0 0 1 16 30.5 C16 25 20 22.5 21 18.5 C22.2 20.8 23.4 21.6 24.6 21.8 C23.9 20 23.8 18.4 24 17 Z" fill="#fbbf24"/>'+
+    '<path d="M24 27 C25.6 29.6 27.5 31 27.5 33.6 A3.8 3.8 0 0 1 20 33.6 C20 30.8 22.4 29.4 24 27 Z" fill="#fff7d6"/>'+
+    '<circle cx="12" cy="12" r="1.4" fill="#fdba74"/><circle cx="37" cy="10" r="1.2" fill="#fde68a"/><circle cx="40" cy="20" r="1" fill="#fdba74"/>',
+  muro:'<circle cx="24" cy="25" r="18" fill="rgba(217,119,6,.13)"/>'+
+    '<path d="M7 42 V24 L13 19 H20 L24 14 L29 19 H36 L41 24 V42 Z" fill="url(#gradWall)" stroke="#f5deb0" stroke-width="1.4" stroke-linejoin="round"/>'+
+    '<path d="M7 30 H41 M7 36.5 H41 M15 24 V30 M24 21 V30 M33 24 V30 M19 30 V36.5 M29 30 V36.5 M15 36.5 V42 M26 36.5 V42" fill="none" stroke="rgba(90,52,10,.65)" stroke-width="1.5"/>'+
+    '<path d="M24 14 L22 20 L25.5 24" fill="none" stroke="rgba(70,40,8,.7)" stroke-width="1.3"/>'+
+    '<circle cx="24" cy="27" r="2.2" fill="#ffe9a8"/><path d="M4 42 H44" stroke="#d8a441" stroke-width="2.4" stroke-linecap="round"/>',
+  shuriken:'<circle cx="24" cy="24" r="18" fill="rgba(203,213,225,.13)"/>'+
+    '<path d="M24 3 C26.5 13 30 17.5 45 24 C30 30.5 26.5 35 24 45 C21.5 35 18 30.5 3 24 C18 17.5 21.5 13 24 3 Z" fill="url(#gradShuriken)" stroke="#f8fafc" stroke-width="1.4" stroke-linejoin="round"/>'+
+    '<path d="M24 8 C25.4 15.5 27.5 19 40 24 M24 40 C22.6 32.5 20.5 29 8 24" fill="none" stroke="rgba(100,116,139,.8)" stroke-width="1.5"/>'+
+    '<circle cx="24" cy="24" r="4.4" fill="#1e293b" stroke="#e2e8f0" stroke-width="1.6"/>'+
+    '<circle cx="24" cy="24" r="1.9" fill="#7dd3fc"/>',
+  scontro:'<circle cx="24" cy="24" r="19" fill="rgba(251,191,36,.14)"/>'+
+    '<circle cx="24" cy="24" r="6.5" fill="none" stroke="#ffe9a8" stroke-width="2"/>'+
+    '<circle cx="24" cy="24" r="11" fill="none" stroke="rgba(125,211,252,.75)" stroke-width="1.6" stroke-dasharray="4 3.2"/>'+
+    '<path d="M15 12 V27 a7 8 0 0 0 7 8 l1.5-1 V16 a2.2 2.2 0 0 0-4.4 0 V12.5 a2.2 2.2 0 0 0-4.4 0 Z" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.2" transform="translate(-4.5 2)"/>'+
+    '<path d="M33 12 V27 a7 8 0 0 1-7 8 l-1.5-1 V16 a2.2 2.2 0 0 1 4.4 0 V12.5 a2.2 2.2 0 0 1 4.4 0 Z" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.2" transform="translate(4.5 2)"/>'+
+    '<path d="M24 6 V11 M24 37 V42 M6 24 H11 M37 24 H42" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/>'
+};
+function spellIconSvg(id){return svgWrap(SPELL_ICONS[id]||SPELL_ICONS.esplosione);}
+/* mani dei sigilli: palmo, pugno, due dita, indice, pinza */
+var POSE_ICONS={
+  aperta:'<path d="M17 44 V22 L13.5 27 a2.6 2.6 0 0 1-4.4-2.6 L13 15 V9 a3 3 0 0 1 6 0 V7 a3 3 0 0 1 6 0 v2 a3 3 0 0 1 6 0 v3 a3 3 0 0 1 6 0 v13 a11 12 0 0 1-11 12 Z" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.4" stroke-linejoin="round" transform="translate(-2.5 0)"/>'+
+    '<path d="M18.5 16 V27 M24.5 15 V27 M30.5 17 V27" stroke="rgba(146,90,30,.55)" stroke-width="1.4" stroke-linecap="round"/>',
+  pugno:'<rect x="10" y="17" width="28" height="24" rx="9" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.4"/>'+
+    '<path d="M15 17 a4.5 5 0 0 1 9 0 M23 17 a4.5 5 0 0 1 9 0 M30 18 a4 4.6 0 0 1 8 0" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.3"/>'+
+    '<path d="M12 27 H36 M15 34 H33" stroke="rgba(146,90,30,.55)" stroke-width="1.5" stroke-linecap="round"/>'+
+    '<path d="M13 38 a6 5 0 0 1 8-5" fill="none" stroke="rgba(146,90,30,.6)" stroke-width="1.6" stroke-linecap="round"/>',
+  'due-dita':'<path d="M18 44 V14 a3.2 3.2 0 0 1 6.4 0 V26 L29 12 a3.2 3.2 0 0 1 6.2 1.6 L31 27 a11 12 0 0 1-5 16 Z" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.4" stroke-linejoin="round" transform="translate(-3.5 0)"/>'+
+    '<path d="M22 35 h11 M24 40 h8" stroke="rgba(146,90,30,.55)" stroke-width="1.5" stroke-linecap="round"/>',
+  indice:'<path d="M21 44 V10 a3.4 3.4 0 0 1 6.8 0 V25 a10 11 0 0 1 6 10.5 A11 12 0 0 1 24 44 Z" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.4" stroke-linejoin="round" transform="translate(-2 0)"/>'+
+    '<path d="M25 33 h8 M25 38.5 h7" stroke="rgba(146,90,30,.55)" stroke-width="1.5" stroke-linecap="round"/>',
+  pinch:'<circle cx="21" cy="17" r="8.5" fill="none" stroke="url(#gradGold)" stroke-width="3.4"/>'+
+    '<path d="M28 23 L36 12 a3 3 0 0 1 5 3 L35 27 a11 12 0 0 1-8 14 h-6 a11 12 0 0 1-9-12 l3-7" fill="url(#gradPalm)" stroke="#fff3d0" stroke-width="1.4" stroke-linejoin="round"/>'+
+    '<path d="M21 36 h10" stroke="rgba(146,90,30,.55)" stroke-width="1.5" stroke-linecap="round"/>'
+};
+function poseIconSvg(name){return svgWrap(POSE_ICONS[name]||POSE_ICONS.aperta);}
 var SEALS={
-  'aperta':{name:'Drago',desc:'palmo aperto',key:'A',icon:svgIcon('<path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V10m0-5.5v-1a1.5 1.5 0 0 1 3 0V10m0-5a1.5 1.5 0 0 1 3 0v6m0-4a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-4l-1.6-4A1.6 1.6 0 0 1 6.5 9L7 11z"/>')},
-  'pugno':{name:'Serpente',desc:'pugno chiuso',key:'S',icon:svgIcon('<rect x="6" y="9" width="12" height="10" rx="3"/><path d="M9 9V7.5A1.5 1.5 0 0 1 12 7.5V9m0-1.5A1.5 1.5 0 0 1 15 7.5V9"/>')},
-  'due-dita':{name:'Tigre',desc:'indice + medio tesi',key:'D',icon:svgIcon('<path d="M9 21V9m6 12V9M9 9l3-5 3 5"/><path d="M6 21h12"/>')},
-  'indice':{name:'Cavallo',desc:'solo indice teso',key:'G',icon:svgIcon('<path d="M12 21V4"/><path d="M8 21h8M9 8l3-4 3 4"/>')},
-  'pinch':{name:'Uccello',desc:'pollice e indice uniti',key:'H',icon:svgIcon('<circle cx="10" cy="9" r="4"/><path d="M13 12l6 7M7 21c2-4 5-6 9-6"/>')}
+  'aperta':{name:'Drago',desc:'palmo aperto',key:'A',icon:poseIconSvg('aperta')},
+  'pugno':{name:'Serpente',desc:'pugno chiuso',key:'S',icon:poseIconSvg('pugno')},
+  'due-dita':{name:'Tigre',desc:'indice + medio tesi',key:'D',icon:poseIconSvg('due-dita')},
+  'indice':{name:'Cavallo',desc:'solo indice teso',key:'G',icon:poseIconSvg('indice')},
+  'pinch':{name:'Uccello',desc:'pollice e indice uniti',key:'H',icon:poseIconSvg('pinch')}
 };
 var SEAL_ORDER=['aperta','pugno','due-dita','indice','pinch'];
-var GESTURE_LABEL={'aperta':'Aperta · Drago','pugno':'Pugno · Serpente','due-dita':'Due dita · Tigre',
-  'indice':'Indice · Cavallo','pinch':'Pinza · Uccello','altra':'Posa incerta','nessuna':'non vista'};
+var GESTURE_LABEL={'aperta':'Palmo aperto · Drago','pugno':'Pugno · Serpente','due-dita':'Due dita · Tigre',
+  'indice':'Indice · Cavallo','pinch':'Pinza · Uccello','tre-dita':'Tre dita','corna':'Corna',
+  'altra':'Incerto','nessuna':'non vista'};
 var SPELLS=[
  {id:'esplosione',kind:'base',name:'Esplosione',color:0xffd27a,css:'#f59e0b',
-  icon:svgIcon('<circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/>'),
+  icon:spellIconSvg('esplosione'),
   gesture:'Pugno chiuso tenuto = carica i cerchi runici · apri la mano di scatto = rilascia verso dove punti.',
   mouse:'Mouse: tieni premuto per caricare, rilascia per lanciare.',
   effect:'Sfera di energia che esplode dove miri. Più carichi, più butta giù.'},
  {id:'fulmine',kind:'base',name:'Fulmine',color:0xa9c8ff,css:'#60a5fa',
-  icon:svgIcon('<path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/>'),
+  icon:spellIconSvg('fulmine'),
   gesture:'Indice + medio tesi (sigillo Tigre): tieni la posa un attimo e il fulmine cade dove punti.',
   mouse:'Mouse: clicca dove vuoi colpire.',
   effect:'Fulmine dal cielo sul punto mirato: preciso e veloce, ottimo sui cristalli.'},
  {id:'vento',kind:'base',name:'Vento',color:0xbfe3ff,css:'#7dd3fc',
-  icon:svgIcon('<path d="M3 8h10a3 3 0 1 0-3-3M2 13h14a3 3 0 1 1-3 3M4 18h7"/>'),
+  icon:spellIconSvg('vento'),
   gesture:'Palmo aperto spazzato di lato di scatto: la raffica va nella direzione della mano.',
   mouse:'Mouse: tieni premuto e spazza di lato, oppure clicca.',
   effect:'Raffica laterale che spinge i blocchi alti. Ideale per finire una torre che traballa.'},
  {id:'ghiaccio',kind:'base',name:'Ghiaccio',color:0x9fd8ff,css:'#38bdf8',
-  icon:svgIcon('<path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-2.5 3M12 2l2.5 3M12 22l-2.5-3M12 22l2.5-3"/>'),
+  icon:spellIconSvg('ghiaccio'),
   gesture:'Palmo aperto tenuto fermo verso la torre per un attimo.',
   mouse:'Mouse: clicca sui blocchi da congelare.',
   effect:'Congela i blocchi intorno alla mira: azzurri, leggeri e fragili. Colpiscili dopo e si sbriciolano.'},
  {id:'telecinesi',kind:'base',name:'Telecinesi',color:0xc4b5fd,css:'#a78bfa',
-  icon:svgIcon('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>'),
+  icon:spellIconSvg('telecinesi'),
   gesture:'Pinza pollice-indice: afferri il blocco mirato, lo muovi con la mano, apri le dita per lanciarlo.',
   mouse:'Mouse: tieni premuto sul blocco, trascina, rilascia per lanciarlo.',
   effect:'Strappa la base alla torre o lancia un blocco contro gli altri.'},
  {id:'meteora',kind:'base',name:'Meteora',color:0xff8a5c,css:'#fb923c',
-  icon:svgIcon('<circle cx="15" cy="15" r="5"/><path d="M11 11L3 3M14 8L8 2M8 14L2 8"/>'),
+  icon:spellIconSvg('meteora'),
   gesture:'Pugni tenuti = carica lenta (a due mani carica quasi il doppio) · apri una mano = la meteora cade.',
   mouse:'Mouse: tieni premuto a lungo, rilascia.',
   effect:'Un masso infuocato dal cielo sul punto mirato. Lenta da caricare, devastante.'},
  {id:'sfera',kind:'sigilli',name:'Sfera Rotante',color:0x7dd3fc,css:'#38bdf8',
-  icon:svgIcon('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12"/><circle cx="12" cy="12" r="2.6"/>'),
+  icon:spellIconSvg('sfera'),
   sequence:['aperta','pugno','due-dita'],finalGesture:'aperta',
   gesture:'Sigilli: Drago → Serpente → Tigre · poi spinta: palmo aperto in avanti.',
   mouse:'Senza webcam: tasti A S D G H per i sigilli, poi clicca per rilasciare.',
   effect:'Spirale azzurra che ruota nel palmo: all’impatto scava e butta giù i blocchi intorno.'},
  {id:'lama',kind:'sigilli',name:'Lama Elettrica',color:0xcfe4ff,css:'#93c5fd',
-  icon:svgIcon('<path d="M4 20L16 8"/><path d="M14 4l6 6-3 1-4-4 1-3z"/><path d="M7 13l-2 2M11 9l-1.5 1.5"/>'),
+  icon:spellIconSvg('lama'),
   sequence:['due-dita','pugno','indice'],finalGesture:'due-dita',
   gesture:'Sigilli: Tigre → Serpente → Cavallo · poi affondo: indice + medio tesi.',
   mouse:'Senza webcam: tasti A S D G H per i sigilli, poi clicca per rilasciare.',
   effect:'Fulmini concentrati nella mano: un taglio mirato che spacca la fila di blocchi che punti.'},
  {id:'fuoco',kind:'sigilli',name:'Palla di Fuoco',color:0xff7b1c,css:'#f97316',
-  icon:svgIcon('<path d="M12 3c1 4-4 6-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.5 8 13 5.5 12 3z"/>'),
+  icon:spellIconSvg('fuoco'),
   sequence:['pugno','aperta','pugno'],finalGesture:'aperta',
   gesture:'Sigilli: Serpente → Drago → Serpente (carica al petto) · poi soffio: palmo aperto.',
   mouse:'Senza webcam: tasti A S D G H per i sigilli, poi clicca per rilasciare.',
   effect:'Palla infuocata lenta con esplosione larga: spazza via mezza torre.'},
  {id:'muro',kind:'sigilli',name:'Muro di Terra',color:0xd6a35c,css:'#d97706',
-  icon:svgIcon('<path d="M3 20h18M5 20v-5h6v5m2 0v-5h6v5M8 15V9h8v6M11 9V5h5"/>'),
+  icon:spellIconSvg('muro'),
   sequence:['aperta','pugno','aperta'],finalGesture:'pugno',
   gesture:'Sigilli: Drago → Serpente → Drago · poi palmi giù: pugno chiuso verso il basso.',
   mouse:'Senza webcam: tasti A S D G H per i sigilli, poi clicca per rilasciare.',
   effect:'Un muro di roccia sale dal terreno davanti alla torre: fisico, si può anche distruggere.'},
  {id:'shuriken',kind:'sigilli',name:'Shuriken di Energia',color:0xe2e8f0,css:'#cbd5e1',
-  icon:svgIcon('<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2z"/><circle cx="12" cy="12" r="1.6"/>'),
+  icon:spellIconSvg('shuriken'),
   sequence:['pinch','indice','due-dita'],finalGesture:'aperta',
   gesture:'Sigilli: Uccello → Cavallo → Tigre · poi lancio: palmo aperto di scatto.',
   mouse:'Senza webcam: tasti A S D G H per i sigilli, poi clicca per rilasciare.',
@@ -1331,6 +1699,9 @@ function hitTarget(t,point){
     spawnParticles(t.group.position,0x7dd3fc,26,3.4,0.7,0.1);
     state.score++;$('scoreVal').textContent=state.score;
     sfx.crystal();
+    retrigger($('scorePlate'),'pop');
+    spawnSparks($('scorePlate'),'#7dd3fc',12);
+    hudFx('#38bdf8',false);
     toast('Cristallo colpito','Totale: '+state.score);
   }else{
     t.tipVel+=2.6;sfx.rumble();
@@ -1687,7 +2058,8 @@ function buildHand(side){ // side: 'Right' | 'Left'
     orb:orb,orbLight:orbLight,runes:runes,palmAnchor:palmAnchor,
     present:false,lastSeen:0,showAmt:0,fx:null,fy:null,
     gesture:'nessuna',stableGesture:'nessuna',
-    candidateGesture:'nessuna',candidateCount:0,candidateSince:0,openScore:0,
+    candidateGesture:'nessuna',candidateCount:0,candidateSince:0,candidateAt:0,openScore:0,
+    fingerScores:null,gestureConfidence:0,rawConfidence:0,
     gestureSince:0,prevGesture:'nessuna',
     pos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),targetPos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),
     vel:new THREE.Vector3(),roll:0,targetRoll:0,pitch:0,targetPitch:0,
@@ -1741,6 +2113,8 @@ var POSES={
   'due-dita':{curls:[0.04,0.04,0.95,0.95],thumb:0.8},
   'indice':{curls:[0.04,0.95,0.95,0.95],thumb:0.85},
   'pinch':{curls:[0.42,0.12,0.15,0.2],thumb:0.55},
+  'tre-dita':{curls:[0.04,0.04,0.06,0.95],thumb:0.8},
+  'corna':{curls:[0.04,0.95,0.95,0.06],thumb:0.8},
   'altra':{curls:[0.4,0.4,0.45,0.5],thumb:0.4},
   'riposo':{curls:[0.28,0.32,0.36,0.42],thumb:0.3}
 };
@@ -2068,7 +2442,7 @@ function strikeLightning(target,power,color){
   explodeAt(target,1.45,2.5*(power||1),0.55);
   spawnParticles(target,0xa9c8ff,30,4.4,0.55,0.11);
   checkTargetHit(target,1.15);
-  sfx.zap();state.shake=Math.min(state.shake+0.12,0.35);
+  sfx.zap();hudFx('#60a5fa',false);state.shake=Math.min(state.shake+0.12,0.35);
 }
 function stepBolts(dt){
   for(var i=bolts.length-1;i>=0;i--){
@@ -2095,7 +2469,7 @@ function castWind(dirSign,hand){
     spawnParticles(new THREE.Vector3(from.x,from.y+(Math.random()-0.5)*0.7,from.z-0.4),
       0xbfe3ff,7,1.2,0.7,0.13,new THREE.Vector3(dirSign*6.5,0.4,-7));
   }
-  sfx.wind();
+  sfx.wind();hudFx('#7dd3fc',false);
   checkTargetHit(center,2.6);
 }
 function castFreeze(hand){
@@ -2114,7 +2488,7 @@ function castFreeze(hand){
   });
   spawnParticles(center,0x9fd8ff,44,3.6,0.8,0.12);
   spawnParticles(center,0xe0f2fe,24,2.2,0.9,0.09);
-  sfx.freeze();
+  sfx.freeze();hudFx('#38bdf8',false);
   toast('Blocchi congelati',n>0?n+' blocchi fragili: colpiscili ora':'Nessun blocco nella mira');
 }
 function castEarthWall(hand){
@@ -2149,6 +2523,7 @@ function castBlade(hand){
   strikeLightning(new THREE.Vector3(hand.aimPoint.x,y,TOWER_Z),0.7,0xcfe4ff);
 }
 function releaseTechnique(hand,spell){
+  hudFx(spell.css,true);
   var from=palmWorld(hand);
   var target=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z);
   hand.chargeGlow=0;
@@ -2179,12 +2554,39 @@ function releaseTechnique(hand,spell){
 
 /* ============ logica incantesimi e sigilli ============ */
 var telekinesis={block:null,hand:null,offset:new THREE.Vector3()};
+/* Effetti HUD: flash ai bordi e scintille, mai al centro dello schermo.
+   Solo transform/opacity: economici per la scheda integrata. */
+function hudFx(color,strong){
+  var fx=$('fxEdges');if(!fx)return;
+  fx.style.setProperty('--fx',color||'#ffd98a');
+  fx.classList.remove('go','go-strong');
+  void fx.offsetWidth; // riavvia l'animazione
+  fx.classList.add(strong?'go-strong':'go');
+}
+function spawnSparks(el,color,count){
+  if(!el)return;
+  for(var i=0;i<(count||10);i++){
+    var s=document.createElement('span');
+    s.className='spark';
+    var ang=Math.random()*Math.PI*2,dist=34+Math.random()*46;
+    s.style.setProperty('--dx',(Math.cos(ang)*dist)+'px');
+    s.style.setProperty('--dy',(Math.sin(ang)*dist-14)+'px');
+    s.style.setProperty('--spark',color||'#ffd98a');
+    el.appendChild(s);
+    (function(node){setTimeout(function(){node.remove();},780);})(s);
+  }
+}
+function retrigger(el,cls){
+  if(!el)return;
+  el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);
+}
 function toast(title,sub){
   var t=$('toast');
   t.innerHTML=title+(sub?'<small>'+sub+'</small>':'');
   t.style.opacity='1';
+  retrigger(t,'show');
   clearTimeout(toast._h);
-  toast._h=setTimeout(function(){t.style.opacity='0';},1900);
+  toast._h=setTimeout(function(){t.style.opacity='0';},2000);
 }
 function masteryGrade(seconds,errors){
   var score=100-Math.max(0,seconds-1.6)*16-errors*14;
@@ -2206,6 +2608,7 @@ function feedSeal(token,hand){
   if(token!==expected){
     state.sealErrors++;
     sfx.sealError();
+    retrigger($('sealBar'),'shake');
   }else{
     sfx.seal(state.sealProgress);
     if(hand)spawnParticles(palmWorld(hand),spell.color,10,1.4,0.5,0.09);
@@ -2217,25 +2620,33 @@ function feedSeal(token,hand){
     state.mastery[spell.id]={grade:m.grade,seconds:secs,errors:state.sealErrors};
     if(hand){hand.orb.material.color.set(spell.color);hand.chargeGlow=1;}
     sfx.ready();
+    hudFx(spell.css,true);
+    spawnSparks($('sealBar'),spell.css,16);
     toast(spell.name+' pronta!','Tempo '+secs.toFixed(2)+'s · errori '+state.sealErrors+
       ' · Maestria '+m.grade+' — '+m.label+' · rilascia col gesto finale');
     updateSealBar(secs,m);
   }else{
     state.sealProgress=next;
     updateSealBar();
+    if(token===expected&&next>0){
+      var stepEl=document.querySelectorAll('#sealSteps .sealStep')[next-1];
+      retrigger(stepEl,'burst');
+      spawnSparks(stepEl,'#fbbf24',8);
+    }
   }
 }
 function updateSealBar(finalSecs,mastery){
   var spell=spellById(state.selectedSpell);
   var bar=$('sealBar');
-  if(spell.kind!=='sigilli'){bar.classList.remove('on');return;}
+  if(spell.kind!=='sigilli'){bar.classList.remove('on','ready');return;}
   bar.classList.add('on');
+  bar.classList.toggle('ready',state.techniqueReady);
   $('sealTitle').textContent='SIGILLI · '+spell.name.toUpperCase();
   var html='';
   spell.sequence.forEach(function(tok,i){
     var cls=state.techniqueReady||i<state.sealProgress?'done':(i===state.sealProgress?'next':'');
     html+='<div class="sealStep '+cls+'">'+SEALS[tok].icon+'<div>'+SEALS[tok].name+'</div></div>';
-    if(i<spell.sequence.length-1)html+='<div style="color:#d8a441;font-size:18px">→</div>';
+    if(i<spell.sequence.length-1)html+='<div class="sealArrow">→</div>';
   });
   $('sealSteps').innerHTML=html;
   if(state.techniqueReady){
@@ -2253,7 +2664,7 @@ function buildSealPad(){
   SEAL_ORDER.forEach(function(tok){
     var b=document.createElement('button');
     b.className='sealPadBtn';
-    b.innerHTML=SEALS[tok].name+' <kbd>'+SEALS[tok].key+'</kbd>';
+    b.innerHTML=SEALS[tok].icon+SEALS[tok].name+' <kbd>'+SEALS[tok].key+'</kbd>';
     b.title=SEALS[tok].desc;
     b.addEventListener('click',function(){ensureAudio();simulateSeal(tok);});
     pad.appendChild(b);
@@ -2349,6 +2760,7 @@ function releaseCharge(hand,spell){
       speed:17+power*7,arc:power<0.5,explodeRadius:1.5+power*1.5,power:power});
     sfx.castBlast(power);
   }
+  hudFx(spell.css,power>0.65);
   state.charge=0;state.charging=false;state.chargeHand=null;
   hands.Left.chargeGlow=0;hands.Right.chargeGlow=0;
 }
@@ -2417,7 +2829,15 @@ function stepSpellLogic(dt){
     });
   }
   var pct=Math.round(state.charge*100);
-  if(pct!==stepSpellLogic._pct){stepSpellLogic._pct=pct;$('chargeBar').style.width=pct+'%';}
+  if(pct!==stepSpellLogic._pct){
+    stepSpellLogic._pct=pct;
+    $('chargeBar').style.width=pct+'%';
+    var arc=$('chargeRingArc');
+    if(arc)arc.style.strokeDashoffset=(279.6*(1-state.charge)).toFixed(1);
+    var plate=$('spellPlate');
+    plate.style.setProperty('--charge',state.charge.toFixed(3));
+    plate.classList.toggle('charging',state.charging&&state.charge>0.01);
+  }
 }
 
 /* ============ SCONTRO DEI PALMI (batti cinque) ============
@@ -2444,6 +2864,7 @@ function castPalmClash(fromWorld,aimCenter){
   group.position.copy(fromWorld);group.scale.set(0.35,0.35,0.35);
   scene.add(group);
   shockwaves.push({group:group,from:fromWorld.clone(),to:to,t:0,dur:0.42,applied:false});
+  hudFx('#fbbf24',true);
   spawnParticles(fromWorld,0xffd98a,30,3.2,0.55,0.12);
   spawnParticles(fromWorld,0x7dd3fc,22,2.4,0.5,0.1);
   sfx.palmClash();
@@ -3104,6 +3525,9 @@ function onHandResults(results){
   }
   var seen={Left:false,Right:false};
   var list=results.multiHandLandmarks||[];
+  // coordinate metriche 3D per il classificatore pose (se la libreria le
+  // fornisce: hands.js 0.4 le espone); camera e invii restano identici
+  var worldList=results.multiHandWorldLandmarks||[];
   var handed=results.multiHandedness||[];
   for(var i=0;i<list.length;i++){
     var lm=list[i];
@@ -3111,7 +3535,7 @@ function onHandResults(results){
     var side=detectHandSide(lm,label);
     if(seen[side])side=side==='Right'?'Left':'Right'; // due mani stesso lato: assegna l'altra
     seen[side]=true;
-    applyLandmarks(hands[side],lm);
+    applyLandmarks(hands[side],lm,worldList[i]||null);
   }
   ['Left','Right'].forEach(function(side){
     if(!seen[side]&&t-hands[side].lastSeen>450){
@@ -3120,7 +3544,8 @@ function onHandResults(results){
         hands[side].prevGesture=hands[side].stableGesture;
         hands[side].stableGesture='nessuna';hands[side].gesture='nessuna';
         hands[side].candidateGesture='nessuna';hands[side].candidateCount=0;
-        hands[side].openScore=0;
+        hands[side].openScore=0;hands[side].fingerScores=null;
+        hands[side].gestureConfidence=0;hands[side].rawConfidence=0;
       }
       // mano non vista: sparisce da schermo (stepHandVisual) e si
       // resetta; quando torna, ricompare dove la camera la rivede
@@ -3191,8 +3616,12 @@ function handOrientationFromLandmarks(hand,lm,outQuat){
   }
   return false;
 }
-function applyLandmarks(hand,lm){
-  var g=classifyGesture(lm,hand.stableGesture);
+function applyLandmarks(hand,lm,worldLm){
+  var g=classifyGesture(lm,worldLm,hand.stableGesture,
+    (now()-hand.lastSeen>700)?null:hand.fingerScores);
+  hand.fingerScores=g.scores;
+  hand.rawConfidence=g.confidence||0;
+  if(g.name===hand.stableGesture)hand.gestureConfidence=g.confidence||0;
   var tNow=now(),gap=tNow-hand.lastSeen;
   hand.present=true;hand.lastSeen=tNow;hand.handSize=g.handSize||0.16;
   // Coordinate specchiate: la destra vera sta a destra dello schermo.
@@ -3279,8 +3708,10 @@ function applyLandmarks(hand,lm){
   // gesto stabile: conferma breve anti-sfarfallio (vedi confirmGesture);
   // l'apertura pugno->palmo scatta una volta sola, senza ritardo
   hand.gesture=g.name;hand.openScore=g.openScore||0;
-  if(confirmGesture(hand,g.name,tNow))
+  if(confirmGesture(hand,g.name,tNow)){
+    hand.gestureConfidence=g.confidence||0;
     onStableGesture(hand,hand.stableGesture,hand.prevGesture);
+  }
 }
 var CAM_CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
   [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
@@ -3335,21 +3766,49 @@ function drawPreviewFrame(){
     ctx.fillText(side==='Right'?'DESTRA':'SINISTRA',(1-lm[0].x)*w-24,lm[0].y*h+18);
   });
 }
+function handStatusKey(hand){
+  if(!hand.present)return '-';
+  var fingers=(hand.fingerScores||[0,0,0,0,0]).map(function(s){
+    return s>=0.55?'2':(s>=0.38?'1':'0');
+  }).join('');
+  return hand.stableGesture+'/'+hand.gesture+'/'+
+    Math.round((hand.gestureConfidence||0)*20)+'/'+fingers;
+}
+function renderHandStatus(hand,suffix){
+  $('dot'+suffix).className='dot'+(hand.present?' ok':'');
+  var label=$('gest'+suffix),conf=$('conf'+suffix),raw=$('raw'+suffix);
+  if(!hand.present){
+    label.textContent='non vista';label.className='gestLabel';
+    conf.textContent='–';conf.className='confBadge low';raw.textContent='';
+  }else{
+    var stable=hand.stableGesture;
+    label.textContent=GESTURE_LABEL[stable]||'Incerto';
+    label.className='gestLabel'+(stable==='aperta'?' open':
+      (stable==='altra'||stable==='nessuna'?' uncertain':''));
+    var pct=Math.round((hand.gestureConfidence||0)*100);
+    conf.textContent=stable==='nessuna'?'–':pct+'%';
+    conf.className='confBadge'+(pct<78?' low':'');
+    // se sta leggendo un'altra posa, dillo: Nicholas vede la transizione
+    raw.textContent=(hand.gesture&&hand.gesture!==stable&&hand.gesture!=='altra')
+      ?'leggo: '+(GESTURE_LABEL[hand.gesture]||hand.gesture)+' '+
+        Math.round((hand.rawConfidence||0)*100)+'%'
+      :(hand.gesture==='altra'?'posa a metà: apri o chiudi netto':'');
+  }
+  var pips=$('fingers'+suffix).children;
+  var scores=hand.present?(hand.fingerScores||[0,0,0,0,0]):[0,0,0,0,0];
+  for(var i=0;i<5;i++){
+    pips[i].className=scores[i]>=0.55?'on':(scores[i]>=0.38?'mid':'');
+    pips[i].style.opacity=hand.present?(0.45+scores[i]*0.55).toFixed(2):'0.35';
+  }
+}
 function updateHandStatus(){
-  // posa stabile letta + apertura dita: Nicholas vede cosa il gioco capisce
-  var key=(hands.Left.present?hands.Left.stableGesture+Math.round(hands.Left.openScore*20):'-')+'|'+
-          (hands.Right.present?hands.Right.stableGesture+Math.round(hands.Right.openScore*20):'-');
+  // posa stabile + confidenza + stato delle 5 dita: Nicholas vede
+  // esattamente cosa il gioco capisce, dito per dito
+  var key=handStatusKey(hands.Left)+'|'+handStatusKey(hands.Right);
   if(key===updateHandStatus._key)return; // niente scritture DOM a ogni fotogramma
   updateHandStatus._key=key;
-  $('dotL').className='dot'+(hands.Left.present?' ok':'');
-  $('dotR').className='dot'+(hands.Right.present?' ok':'');
-  var gl=$('gestL'),gr=$('gestR');
-  gl.textContent=hands.Left.present?(GESTURE_LABEL[hands.Left.stableGesture]||'Posa incerta'):'non vista';
-  gr.textContent=hands.Right.present?(GESTURE_LABEL[hands.Right.stableGesture]||'Posa incerta'):'non vista';
-  gl.className='gestLabel'+(hands.Left.stableGesture==='aperta'?' open':'');
-  gr.className='gestLabel'+(hands.Right.stableGesture==='aperta'?' open':'');
-  $('openL').style.width=(hands.Left.present?Math.round(hands.Left.openScore*100):0)+'%';
-  $('openR').style.width=(hands.Right.present?Math.round(hands.Right.openScore*100):0)+'%';
+  renderHandStatus(hands.Left,'L');
+  renderHandStatus(hands.Right,'R');
 }
 function updateCalib(seen){
   if($('calibOverlay').classList.contains('hidden'))return;
@@ -3390,11 +3849,31 @@ function selectSpell(id,announce){
   $('spellName').style.color=spell.css;
   $('spellHint').textContent=spell.gesture+(state.mode==='mouse'?' '+spell.mouse:'');
   $('chargeBar').style.width='0%';
+  var plate=$('spellPlate');
+  plate.style.setProperty('--spell',spell.css);
+  plate.style.setProperty('--charge','0');
+  plate.classList.remove('charging');
+  $('spellIcon').innerHTML=spell.icon;
+  var arc=$('chargeRingArc');
+  if(arc){arc.style.stroke=spell.css;arc.style.strokeDashoffset='279.6';}
+  stepSpellLogic._pct=-1;
+  if(announce){
+    retrigger(plate,'cast-in');
+    spawnSparks($('runeRing'),spell.css,12);
+    hudFx(spell.css,false);
+  }
   document.querySelectorAll('.card').forEach(function(c){
     c.classList.toggle('sel',c.dataset.spell===id);
   });
   updateSealBar();
   if(announce)toast(spell.name,spell.kind==='sigilli'?'Componi i sigilli':'');
+}
+var POSE_SEQ={esplosione:['pugno','aperta'],fulmine:['due-dita'],vento:['aperta'],
+  ghiaccio:['aperta'],telecinesi:['pinch'],meteora:['pugno','pugno','aperta']};
+function poseChips(tokens){
+  return '<div class="seq">'+tokens.map(function(tok){
+    return '<span class="seqChip" title="'+SEALS[tok].desc+'">'+SEALS[tok].icon+SEALS[tok].name+'</span>';
+  }).join('<span class="sealArrow">→</span>')+'</div>';
 }
 function buildBook(){
   var base=$('gridBase'),seals=$('gridSeals');
@@ -3403,21 +3882,23 @@ function buildBook(){
   SPELLS.forEach(function(spell){
     var card=document.createElement('button');
     card.className='card';card.dataset.spell=spell.id;
+    card.style.setProperty('--spell',spell.css);
     var seqHtml='';
     if(spell.kind==='sigilli'){
-      seqHtml='<div class="seq">'+spell.sequence.map(function(tok){
-        return SEALS[tok].icon+' '+SEALS[tok].name;
-      }).join(' → ')+' · poi '+SEALS[spell.finalGesture].desc+'</div>';
+      seqHtml=poseChips(spell.sequence.concat([spell.finalGesture]));
+    }else if(POSE_SEQ[spell.id]){
+      seqHtml=poseChips(POSE_SEQ[spell.id]);
     }
     var best=state.mastery[spell.id];
-    card.innerHTML='<h3 style="color:'+spell.css+'">'+spell.icon+spell.name+
+    card.innerHTML='<span class="cardIcon">'+spell.icon+'</span><span class="cardBody">'+
+      '<h3 style="color:'+spell.css+'">'+spell.name+
       (spell.kind==='base'?'<span class="key">'+(++baseIdx)+'</span>':'')+'</h3>'+
       seqHtml+
       '<div class="gesture">'+spell.gesture+'</div>'+
       '<div class="effect">'+spell.effect+'</div>'+
       (spell.kind==='sigilli'?'<div class="mastery">'+(best?
         'Migliore maestria: '+best.grade+' · '+best.seconds.toFixed(2)+'s · errori '+best.errors:
-        'Maestria: da conquistare')+'</div>':'');
+        'Maestria: da conquistare')+'</div>':'')+'</span>';
     card.addEventListener('click',function(){
       ensureAudio();selectSpell(spell.id,true);toggleBook(false);
     });
@@ -3426,13 +3907,14 @@ function buildBook(){
   var duo=$('gridDuo');duo.innerHTML='';
   var dc=document.createElement('button');
   dc.className='card';
-  dc.innerHTML='<h3 style="color:#ffd98a">'+
-    svgIcon('<path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11m0-5.5v-1a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v6m0-4.5a1.5 1.5 0 0 1 3 0V13a7 7 0 0 1-7 7h-.6A7 7 0 0 1 6 16.4L4.4 12A1.6 1.6 0 0 1 7.4 10L8 12z"/>')+
-    'Scontro dei Palmi<span class="key">C</span></h3>'+
+  dc.style.setProperty('--spell','#fbbf24');
+  dc.innerHTML='<span class="cardIcon">'+spellIconSvg('scontro')+'</span><span class="cardBody">'+
+    '<h3 style="color:#ffd98a">Scontro dei Palmi<span class="key">C</span></h3>'+
+    poseChips(['aperta','aperta'])+
     '<div class="gesture">Entrambe le mani aperte, palmi uno contro l’altro: battile insieme — batti cinque!</div>'+
     '<div class="effect">Onda d’urto a due mani dallo scontro alla torre: spinge blocchi, '+
     'manichini e cristalli intorno al punto mirato. Sempre disponibile, con qualsiasi incantesimo scelto.</div>'+
-    '<div class="mastery">Senza webcam: tasto C o pulsante «Scontro dei Palmi» · clicca qui per provarla col mouse</div>';
+    '<div class="mastery">Senza webcam: tasto C o pulsante «Scontro dei Palmi» · clicca qui per provarla col mouse</div></span>';
   dc.addEventListener('click',function(){
     ensureAudio();toggleBook(false);startPalmClashSim();
   });
