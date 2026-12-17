@@ -194,7 +194,9 @@
     <div class="tag">Le tue mani sono la magia</div>
     <p>Palestra del mago su PC: due mani tracciate insieme dalla webcam, mani 3D in prima persona,
        Libro degli incantesimi, sigilli da comporre e una torre da demolire nel villaggio all'ora dorata.</p>
-    <p>Alza la <b>mano destra vera</b>: nel gioco si muove la destra, col pollice dal lato giusto. Idem la sinistra.</p>
+    <p>Alza la <b>mano destra vera</b>: nel gioco si muove la destra, col pollice dal lato giusto. Idem la sinistra.
+       Le mani compaiono a schermo <b>solo quando la webcam le vede</b>: nascondile e spariscono, come mani vere.
+       A schermo vedi il dorso, col palmo rivolto alla torre: è così che lanci.</p>
     <button class="bigBtn" id="btnStartCam">Attiva la webcam e calibra le mani</button>
     <button class="ghostBtn" id="btnStartMouse">Prova col mouse, senza webcam</button>
     <p class="privacy">Le immagini della webcam sono elaborate solo in locale, nel tuo browser: nessun video viene inviato o salvato.
@@ -915,100 +917,135 @@ function stepParticles(dt){
 }
 
 /* ============ mani 3D in prima persona ============
-   Mano DESTRA anatomica: palmo verso la torre (-Z), pollice sul lato
-   interno (-X, verso il centro). Mano SINISTRA speculare: pollice +X.
-   Così, alzando la destra vera, si muove la destra col pollice giusto. */
+   Orientamento da mago che lancia in avanti: PALMO verso la torre (-Z),
+   DORSO verso il giocatore (+Z), dita che si chiudono verso il palmo (-Z).
+   Mano destra: pollice sul lato interno (-X). Sinistra speculare: +X.
+   Le mani compaiono a schermo SOLO quando la webcam le vede davvero
+   (in modalita mouse compare solo la destra, che segue il mouse). */
 function capsule(r,len,material){
   var m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,4,10),material);
-  m.castShadow=true;return m;
+  m.castShadow=false;return m; // niente ombre per le mani: costano e non si vedono
+}
+function ball(r,material,sx,sy,sz){
+  var m=new THREE.Mesh(new THREE.SphereGeometry(r,14,11),material);
+  m.scale.set(sx||1,sy||1,sz||1);m.castShadow=false;return m;
 }
 function buildHand(side){ // side: 'Right' | 'Left'
   var s=side==='Right'?1:-1;              // +1 destra (sta a destra), -1 sinistra
   var root=new THREE.Group();             // posizione nel mondo
   var wrist=new THREE.Group();            // rotazione (roll/pitch)
   root.add(wrist);
-  var skin=mat({color:0xc98e66,roughness:.62});
-  var skinDark=mat({color:0xb57e58,roughness:.66});
+  var skin=mat({color:0xc98e66,roughness:.58});
+  var skinLight=mat({color:0xd9a678,roughness:.55});
+  var skinDark=mat({color:0xa9744c,roughness:.64});
+  var padMat=mat({color:0xdda87f,roughness:.6});       // polpastrelli e palmo
+  var nailMat=mat({color:0xe9d2ba,roughness:.32});     // unghie sul dorso (+Z)
   var robe=mat({color:0x27355e,roughness:.82});
   var robeTrim=mat({color:0xd8a441,roughness:.4,metalness:.55});
   var leather=mat({color:0x5d3d22,roughness:.85});
-  // avambraccio + manica da mago (verso la camera, +Z e in basso)
-  var forearm=new THREE.Group();forearm.position.set(0,-0.06,0.1);wrist.add(forearm);
-  var armMesh=capsule(0.115,0.52,skin);armMesh.position.set(0,-0.1,0.34);
-  armMesh.rotation.x=Math.PI/2-0.32;forearm.add(armMesh);
-  var sleeve=new THREE.Mesh(new THREE.CylinderGeometry(0.155,0.235,0.55,14,1,true),robe);
-  sleeve.position.set(0,-0.2,0.52);sleeve.rotation.x=Math.PI/2-0.32;sleeve.castShadow=true;forearm.add(sleeve);
-  var cuff=new THREE.Mesh(new THREE.TorusGeometry(0.165,0.026,10,22),robeTrim);
-  cuff.position.set(0,-0.115,0.335);cuff.rotation.x=0.32;forearm.add(cuff);
-  var bracer=new THREE.Mesh(new THREE.CylinderGeometry(0.135,0.15,0.3,14,1,true),leather);
-  bracer.position.set(0,-0.13,0.4);bracer.rotation.x=Math.PI/2-0.32;forearm.add(bracer);
+  // polso + avambraccio + manica da mago (verso la camera, +Z e in basso)
+  var wristBridge=capsule(0.105,0.14,skin);
+  wristBridge.position.set(0,-0.1,0.1);wristBridge.rotation.x=Math.PI/2-0.5;wrist.add(wristBridge);
+  var forearm=new THREE.Group();forearm.position.set(0,-0.08,0.12);wrist.add(forearm);
+  var armMesh=capsule(0.115,0.5,skin);armMesh.position.set(0,-0.12,0.34);
+  armMesh.rotation.x=Math.PI/2-0.3;forearm.add(armMesh);
+  var sleeve=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.24,0.55,14,1,true),robe);
+  sleeve.position.set(0,-0.21,0.52);sleeve.rotation.x=Math.PI/2-0.3;forearm.add(sleeve);
+  var cuff=new THREE.Mesh(new THREE.TorusGeometry(0.168,0.027,10,22),robeTrim);
+  cuff.position.set(0,-0.13,0.34);cuff.rotation.x=0.3;forearm.add(cuff);
+  var bracer=new THREE.Mesh(new THREE.CylinderGeometry(0.138,0.152,0.3,14,1,true),leather);
+  bracer.position.set(0,-0.145,0.41);bracer.rotation.x=Math.PI/2-0.3;forearm.add(bracer);
   var gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.045,0),
     mat({color:0x7dd3fc,emissive:0x2e9fd8,emissiveIntensity:1.5,flatShading:true}));
-  gem.position.set(0,0.015,0.36);forearm.add(gem);
-  // palmo: forma adulta, dorso verso la camera
+  gem.position.set(0,0.01,0.37);forearm.add(gem);
+  // palmo: corpo affusolato, dorso (+Z) verso il giocatore
   var palm=new THREE.Group();wrist.add(palm);
-  var palmMesh=new THREE.Mesh(new THREE.BoxGeometry(0.30,0.36,0.105),skin);
-  palmMesh.position.set(0,0.13,0);palmMesh.castShadow=true;palm.add(palmMesh);
-  var palmRound=capsule(0.145,0.16,skin);palmRound.scale.set(1.04,1,0.42);
-  palmRound.position.set(0,0.13,0.012);palm.add(palmRound);
-  var knuckleBar=capsule(0.062,0.17,skinDark);knuckleBar.rotation.z=Math.PI/2;
-  knuckleBar.scale.set(1,1,0.8);knuckleBar.position.set(0,0.315,0.01);palm.add(knuckleBar);
-  var thenar=capsule(0.075,0.13,skin);thenar.position.set(-s*0.115,0.07,0.02);
-  thenar.rotation.z=s*0.5;thenar.scale.set(1,1,0.75);palm.add(thenar);
-  // anello magico sull'indice
-  // dita: indice vicino al pollice (lato interno = -s), mignolo esterno
+  var palmBody=capsule(0.145,0.17,skin);palmBody.scale.set(1.02,1,0.4);
+  palmBody.position.set(0,0.14,0);palm.add(palmBody);
+  var palmHeel=ball(0.135,skin,1.02,0.88,0.42);palmHeel.position.set(0,-0.03,0);palm.add(palmHeel);
+  var palmBack=ball(0.13,skinLight,0.98,1.12,0.34);palmBack.position.set(0,0.15,0.028);palm.add(palmBack);
+  // lato palmo (-Z): eminenza tenar/ipotenar e incavo, visibili quando chiudi il pugno
+  var thenar=capsule(0.068,0.12,padMat);thenar.position.set(-s*0.102,0.055,-0.038);
+  thenar.rotation.z=s*0.45;thenar.scale.set(1,1,0.68);palm.add(thenar);
+  var hypothenar=capsule(0.052,0.1,padMat);hypothenar.position.set(s*0.108,0.05,-0.032);
+  hypothenar.rotation.z=-s*0.18;hypothenar.scale.set(1,1,0.65);palm.add(hypothenar);
+  var palmCup=ball(0.1,padMat,1.05,1.25,0.3);palmCup.position.set(0,0.15,-0.045);palm.add(palmCup);
+  // dita: indice vicino al pollice (lato interno = -s), mignolo esterno;
+  // basi ad arco naturale (medio piu alto, mignolo piu basso)
   var fingerDefs=[
-    {name:'indice',x:-s*0.108,len:[0.115,0.085,0.07],r:0.034},
-    {name:'medio',x:-s*0.037,len:[0.13,0.095,0.075],r:0.035},
-    {name:'anulare',x:s*0.035,len:[0.12,0.088,0.07],r:0.033},
-    {name:'mignolo',x:s*0.104,len:[0.09,0.065,0.055],r:0.029}
+    {name:'indice',x:-s*0.108,y:0.312,len:[0.112,0.082,0.066],r:0.033},
+    {name:'medio',x:-s*0.037,y:0.332,len:[0.126,0.09,0.07],r:0.034},
+    {name:'anulare',x:s*0.035,y:0.322,len:[0.116,0.084,0.066],r:0.032},
+    {name:'mignolo',x:s*0.104,y:0.288,len:[0.088,0.062,0.052],r:0.028}
   ];
   var fingers=[];
   fingerDefs.forEach(function(fd,fi){
-    var base=new THREE.Group();base.position.set(fd.x,0.325,-0.005);
-    base.rotation.z=s*(fi-1.5)*0.045; // leggera apertura naturale
+    // nocca sul dorso + tendine che corre sul dorso della mano
+    var knuckle=ball(fd.r*1.28,skinLight,1,0.92,0.72);
+    knuckle.position.set(fd.x,fd.y,0.032);palm.add(knuckle);
+    var tendon=capsule(0.011,0.15,skinLight);
+    tendon.position.set(fd.x*0.82,0.17,0.06);tendon.rotation.z=s*(fi-1.5)*0.06;
+    tendon.scale.z=0.5;palm.add(tendon);
+    var base=new THREE.Group();base.position.set(fd.x,fd.y,-0.008);
+    base.rotation.z=-s*(fi-1.5)*0.05; // apertura naturale verso l'esterno
     palm.add(base);
     var joints=[],parent=base;
     fd.len.forEach(function(segLen,si){
       var joint=new THREE.Group();
-      if(si>0)joint.position.y=fd.len[si-1]+fd.r*0.7;
+      if(si>0)joint.position.y=fd.len[si-1]+fd.r*0.62;
       parent.add(joint);
-      var seg=capsule(fd.r*(1-si*0.14),segLen,si===2?skinDark:skin);
-      seg.position.y=segLen/2+fd.r*0.4;seg.scale.z=0.88;
+      var r=fd.r*(1-si*0.15);
+      var seg=capsule(r,segLen,si===2?skinLight:skin);
+      seg.position.y=segLen/2+r*0.35;seg.scale.z=0.86;
       joint.add(seg);
-      if(si===2){ // unghia
-        var nail=new THREE.Mesh(new THREE.SphereGeometry(fd.r*0.78,10,8),
-          mat({color:0xe8cdb4,roughness:.35}));
-        nail.scale.set(0.9,1.15,0.4);
-        nail.position.set(0,segLen+fd.r*0.55,fd.r*0.55);joint.add(nail);
+      if(si>0){ // nocca intermedia sul dorso
+        var kj=ball(r*1.14,skinLight,1,0.9,0.7);kj.position.set(0,0,r*0.3);joint.add(kj);
+      }
+      // polpastrello sul lato palmo (-Z)
+      var pad=ball(r*0.82,padMat,0.92,1.25,0.55);
+      pad.position.set(0,segLen*0.58,-r*0.52);joint.add(pad);
+      if(si===2){ // unghia sul dorso (+Z) e punta arrotondata
+        var nail=ball(r*0.74,nailMat,0.88,1.28,0.36);
+        nail.position.set(0,segLen*0.8,r*0.6);joint.add(nail);
+        var tip=ball(r*0.92,skinLight,0.95,1.05,0.85);
+        tip.position.set(0,segLen+r*0.55,0);joint.add(tip);
       }
       joints.push(joint);parent=joint;
     });
     fingers.push({name:fd.name,joints:joints,curl:0.15,targetCurl:0.15});
     if(fi===0){
-      var ring=new THREE.Mesh(new THREE.TorusGeometry(fd.r*1.12,0.011,8,20),robeTrim);
+      var ring=new THREE.Mesh(new THREE.TorusGeometry(fd.r*1.14,0.011,8,20),robeTrim);
       ring.rotation.x=Math.PI/2;ring.position.y=0.05;joints[0].add(ring);
       var ringGem=new THREE.Mesh(new THREE.OctahedronGeometry(0.02,0),
         mat({color:0xffb45e,emissive:0xff8a2e,emissiveIntensity:1.6,flatShading:true}));
-      ringGem.position.set(0,0.05,fd.r*1.25);joints[0].add(ringGem);
+      ringGem.position.set(0,0.05,fd.r*1.3);joints[0].add(ringGem); // gemma sul dorso
     }
   });
-  // pollice: base sul lato interno (-s per la destra), 3 segmenti
+  // pollice: base sul lato interno e palmo, sale in diagonale verso l'esterno
   var thumbBase=new THREE.Group();
-  thumbBase.position.set(-s*0.15,0.045,0.01);
-  thumbBase.rotation.z=s*0.52;thumbBase.rotation.y=-s*0.18;
+  thumbBase.position.set(-s*0.142,0.028,-0.018);
+  thumbBase.rotation.z=s*0.6;thumbBase.rotation.y=s*0.22;
   palm.add(thumbBase);
   var thumbJoints=[],tParent=thumbBase;
-  [0.105,0.085,0.07].forEach(function(segLen,si){
+  [0.1,0.082,0.066].forEach(function(segLen,si){
     var joint=new THREE.Group();
-    if(si>0)joint.position.y=[0.105,0.085,0.07][si-1]+0.026;
+    if(si>0)joint.position.y=[0.1,0.082,0.066][si-1]+0.024;
     tParent.add(joint);
-    var seg=capsule(0.04*(1-si*0.13),segLen,si===2?skinDark:skin);
-    seg.position.y=segLen/2+0.016;seg.scale.z=0.9;joint.add(seg);
+    var r=0.039*(1-si*0.14);
+    var seg=capsule(r,segLen,si===2?skinLight:skin);
+    seg.position.y=segLen/2+0.014;seg.scale.z=0.88;joint.add(seg);
+    var pad=ball(r*0.8,padMat,0.92,1.25,0.55);
+    pad.position.set(0,segLen*0.58,-r*0.52);joint.add(pad);
+    if(si===2){
+      var nail=ball(r*0.78,nailMat,0.9,1.25,0.36);
+      nail.position.set(0,segLen*0.8,r*0.6);joint.add(nail);
+      var tip=ball(r*0.92,skinLight,0.95,1.05,0.85);
+      tip.position.set(0,segLen+r*0.5,0);joint.add(tip);
+    }
     thumbJoints.push(joint);tParent=joint;
   });
-  // energia nel palmo: sfera + cerchi runici (niente palla astratta: nasce nel palmo)
-  var palmAnchor=new THREE.Object3D();palmAnchor.position.set(0,0.16,-0.14);palm.add(palmAnchor);
+  // energia nel palmo: nasce DAVANTI al palmo, verso la torre (-Z)
+  var palmAnchor=new THREE.Object3D();palmAnchor.position.set(0,0.16,-0.17);palm.add(palmAnchor);
   var orb=new THREE.Mesh(new THREE.SphereGeometry(0.085,18,14),
     new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0}));
   orb.position.copy(palmAnchor.position);palm.add(orb);
@@ -1036,7 +1073,8 @@ function buildHand(side){ // side: 'Right' | 'Left'
     side:side,root:root,wrist:wrist,palm:palm,fingers:fingers,
     thumb:{joints:thumbJoints,curl:0.2,targetCurl:0.2},
     orb:orb,orbLight:orbLight,runes:runes,palmAnchor:palmAnchor,
-    present:false,lastSeen:0,gesture:'nessuna',stableGesture:'nessuna',
+    present:false,lastSeen:0,showAmt:0,fx:null,fy:null,
+    gesture:'nessuna',stableGesture:'nessuna',
     stableCount:0,gestureSince:0,prevGesture:'nessuna',
     pos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),targetPos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),
     vel:new THREE.Vector3(),roll:0,targetRoll:0,pitch:0,targetPitch:0,
@@ -1059,30 +1097,47 @@ var POSES={
   'riposo':{curls:[0.28,0.32,0.36,0.42],thumb:0.3}
 };
 function poseHand(hand,poseName){var p=POSES[poseName]||POSES.riposo;setHandCurl(hand,p.curls,p.thumb);}
+function handDesiredVisible(hand){
+  // webcam: la mano esiste a schermo solo se la camera la vede (con un
+  // piccolo ponte anti-sfarfallio per i fotogrammi persi). Mouse: solo
+  // la destra, che e il cursore; la sinistra resta fuori scena.
+  if(state.mode==='camera')return state.trackingOn&&(now()-hand.lastSeen<420);
+  return state.started&&hand.side==='Right';
+}
 function stepHandVisual(hand,dt,t){
+  var want=handDesiredVisible(hand)?1:0;
+  var step=dt/(want>hand.showAmt?0.16:0.12); // entra in 160ms, esce in 120ms
+  hand.showAmt=clamp(hand.showAmt+clamp(want-hand.showAmt,-step,step),0,1);
+  hand.root.visible=hand.showAmt>0.02;
+  if(!hand.root.visible)return; // nascosta: zero costo di rendering
+  var ease=hand.showAmt*hand.showAmt*(3-2*hand.showAmt);
+  var sc=0.9*(0.58+0.42*ease); // nasce piccola e sale in quadro
+  hand.root.scale.set(sc,sc,sc);
   // posizione con smoothing (niente scatti)
   var k=1-Math.pow(0.0001,dt); // ~ risposta rapida ma morbida
   _v1.copy(hand.targetPos);
-  if(!hand.present)_v1.y+=Math.sin(t*1.3+(hand.side==='Right'?0:2.1))*0.035; // respiro a riposo
   hand.vel.copy(_v1).sub(hand.pos).divideScalar(Math.max(dt,0.001));
   hand.pos.lerp(_v1,clamp(k,0,1));
   hand.root.position.copy(hand.pos);
+  hand.root.position.y-=(1-ease)*0.32;
   hand.roll=lerp(hand.roll,hand.targetRoll,clamp(k,0,1));
   hand.pitch=lerp(hand.pitch,hand.targetPitch,clamp(k,0,1));
   hand.wrist.rotation.set(hand.pitch,0,hand.roll);
-  // dita articolate
+  // dita articolate: si chiudono VERSO IL PALMO (-Z, verso la torre)
   var fk=1-Math.pow(0.000001,dt);
   hand.fingers.forEach(function(f){
     f.curl=lerp(f.curl,f.targetCurl,clamp(fk,0,1));
     var c=f.curl;
-    f.joints[0].rotation.x=c*1.55;
-    f.joints[1].rotation.x=c*1.75;
-    f.joints[2].rotation.x=c*1.05;
+    f.joints[0].rotation.x=-c*1.5;
+    f.joints[1].rotation.x=-c*1.7;
+    f.joints[2].rotation.x=-c*1.0;
   });
   var th=hand.thumb;th.curl=lerp(th.curl,th.targetCurl,clamp(fk,0,1));
-  th.joints[0].rotation.x=th.curl*0.55;th.joints[0].rotation.z=(hand.side==='Right'?1:-1)*th.curl*0.5;
-  th.joints[1].rotation.x=th.curl*0.85;
-  th.joints[2].rotation.x=th.curl*0.6;
+  var ts=hand.side==='Right'?1:-1;
+  th.joints[0].rotation.x=-th.curl*0.5;
+  th.joints[0].rotation.z=-ts*th.curl*0.55; // chiudendosi attraversa il palmo
+  th.joints[1].rotation.x=-th.curl*0.8;
+  th.joints[2].rotation.x=-th.curl*0.55;
   // energia nel palmo + cerchi runici
   var glow=hand.chargeGlow;
   hand.orb.material.opacity=glow*0.92;
@@ -1094,10 +1149,10 @@ function stepHandVisual(hand,dt,t){
     r.visible=vis>0.02;
     r.rotation.z+=dt*(1.2+i*0.9)*(i%2?-1:1);
     r.rotation.x=Math.sin(t*1.7+i)*0.35;
-    var sc=0.55+glow*0.75;r.scale.set(sc,sc,sc);
+    var rsc=0.55+glow*0.75;r.scale.set(rsc,rsc,rsc);
     r.children.forEach(function(ch){ch.material.opacity=vis*0.9;});
   });
-  if(glow>0.25&&Math.random()<glow*0.75){
+  if(glow>0.25&&hand.showAmt>0.5&&Math.random()<glow*0.75){
     hand.palmAnchor.getWorldPosition(_v2);
     spawnParticles(_v2,hand.orb.material.color.getHex(),1,0.35,0.45,0.07,
       new THREE.Vector3((Math.random()-0.5)*0.4,0.7+Math.random()*0.5,-0.4));
@@ -1564,7 +1619,8 @@ function stepSpellLogic(dt){
       }
     });
   }
-  $('chargeBar').style.width=Math.round(state.charge*100)+'%';
+  var pct=Math.round(state.charge*100);
+  if(pct!==stepSpellLogic._pct){stepSpellLogic._pct=pct;$('chargeBar').style.width=pct+'%';}
 }
 
 /* ============ mira e fallback mouse ============ */
@@ -1601,9 +1657,8 @@ function initMouse(){
     rh.present=true;rh.lastSeen=now();
     handTargetFromNorm(rh,nx,ny);
     rh.targetRoll=clamp(-mouse.velX*0.06,-0.5,0.5);
-    // mano sinistra a riposo, speculare e calma
-    lh.present=true;lh.lastSeen=now();
-    lh.targetPos.set(clamp((nx-0.5)*2.2-1.6*clamp(camera.aspect/1.55,0.42,1),-2.8,-0.35),1.6+(0.5-ny)*0.8,4.6);
+    // col mouse esiste solo la mano destra: la sinistra resta nascosta
+    lh.present=false;
     if(!mouse.down&&!state.techniqueReady)poseHand(rh,state.selectedSpell==='telecinesi'?'aperta':'riposo');
   });
   el.addEventListener('pointerdown',function(e){
@@ -1785,9 +1840,11 @@ function initMediaPipe(){
   if(mpHands)return true;
   if(!mpScriptReady())return false;
   mpHands=new Hands({locateFile:function(file){return MP_BASE+file;}});
+  // modello leggero (0) da subito: a parita di gesti riconosciuti libera
+  // GPU/CPU per il gioco, che e dove si perdevano gli FPS
   mpHands.setOptions({
-    maxNumHands:2,modelComplexity:1,
-    minDetectionConfidence:0.55,minTrackingConfidence:0.5
+    maxNumHands:2,modelComplexity:0,
+    minDetectionConfidence:0.5,minTrackingConfidence:0.5
   });
   mpHands.onResults(onHandResults);
   return true;
@@ -1797,7 +1854,7 @@ function requestCameraStream(){
   // vincoli solo "ideal": nessuna risoluzione/direzione esatta che possa
   // far fallire una webcam desktop con caratteristiche diverse
   return gum({
-    video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30},facingMode:{ideal:'user'}},
+    video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30},facingMode:{ideal:'user'}},
     audio:false
   }).catch(function(err){
     var name=err&&err.name;
@@ -1898,10 +1955,19 @@ function startCamera(){
 function startPump(){
   if(mpPumpRunning)return;
   mpPumpRunning=true;
-  requestAnimationFrame(pumpTracking);
+  schedulePump();
+}
+function schedulePump(){
+  // agganciato ai fotogrammi veri della camera: niente invii duplicati
+  // quando il rendering va piu veloce della webcam
+  var video=$('camVideo');
+  if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(pumpTracking);
+  else requestAnimationFrame(pumpTracking);
 }
 function pumpTracking(){
   if(!state.trackingOn){mpPumpRunning=false;return;}
+  schedulePump();
+  if(document.hidden||state.mode!=='camera')return; // col mouse il tracciamento riposa
   var video=$('camVideo');
   if(video.readyState>=2&&video.videoWidth>0&&!mpBusy&&mpHands){
     mpBusy=true;trackStats.lastSend=now();
@@ -1924,7 +1990,6 @@ function pumpTracking(){
       }
     });
   }
-  requestAnimationFrame(pumpTracking);
 }
 function onHandResults(results){
   var t=now();
@@ -1933,12 +1998,6 @@ function onHandResults(results){
   if(t-trackStats.windowStart>=1000){
     trackStats.fps=trackStats.windowCount*1000/(t-trackStats.windowStart);
     trackStats.windowCount=0;trackStats.windowStart=t;
-    // degradazione automatica: tracking lento -> modello leggero
-    if(trackStats.fps<17&&mpHands&&!onHandResults._light){
-      onHandResults._light=true;
-      try{mpHands.setOptions({modelComplexity:0});}catch(e){}
-      toast('Tracciamento alleggerito','Modello mani leggero per più fluidità');
-    }
   }
   var seen={Left:false,Right:false};
   var list=results.multiHandLandmarks||[];
@@ -1958,9 +2017,10 @@ function onHandResults(results){
         hands[side].prevGesture=hands[side].stableGesture;
         hands[side].stableGesture='nessuna';hands[side].gesture='nessuna';
       }
+      // mano non vista: sparisce da schermo (stepHandVisual) e si
+      // resetta; quando torna, ricompare dove la camera la rivede
       poseHand(hands[side],'riposo');
-      var s=side==='Right'?1:-1;
-      hands[side].targetPos.set(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45);
+      hands[side].fx=null;hands[side].fy=null;
       hands[side].targetRoll=0;hands[side].targetPitch=0;
     }
   });
@@ -1970,22 +2030,40 @@ function onHandResults(results){
 }
 function applyLandmarks(hand,lm){
   var g=classifyGesture(lm);
-  hand.present=true;hand.lastSeen=now();hand.handSize=g.handSize||0.16;
-  // coordinate specchiate: la destra vera sta a destra dello schermo
-  var mx=1-g.palm.x,my=g.palm.y;
+  var tNow=now(),gap=tNow-hand.lastSeen;
+  hand.present=true;hand.lastSeen=tNow;hand.handSize=g.handSize||0.16;
+  // coordinate specchiate: la destra vera sta a destra dello schermo.
+  // Filtro adattivo: mano ferma = posizione stabile senza tremolio,
+  // mano veloce = segue subito senza ritardo elastico.
+  var mxRaw=1-g.palm.x,myRaw=g.palm.y;
+  if(gap>700||hand.fx===null){hand.fx=mxRaw;hand.fy=myRaw;}
+  else{
+    var spd=Math.sqrt(Math.pow(mxRaw-hand.fx,2)+Math.pow(myRaw-hand.fy,2));
+    var alpha=clamp(0.3+spd*7,0.3,0.92);
+    hand.fx+=(mxRaw-hand.fx)*alpha;
+    hand.fy+=(myRaw-hand.fy)*alpha;
+  }
+  var mx=hand.fx,my=hand.fy;
   handTargetFromNorm(hand,mx,my);
   // la mira segue la mano che sta agendo (o la destra se entrambe ferme)
-  var spell=spellById(state.selectedSpell);
   var acting=g.name!=='nessuna'&&g.name!=='altra';
   if(acting||hand.side==='Right')setAimFromNorm(mx,my);
-  // roll dal vettore polso -> nocca medio (coordinate specchiate)
+  // roll dal vettore polso -> nocca medio (coordinate specchiate):
+  // mano inclinata a destra sullo schermo = rotazione negativa in scena
   var dx=(1-lm[9].x)-(1-lm[0].x),dy=lm[9].y-lm[0].y;
-  hand.targetRoll=clamp(Math.atan2(dx,-dy),-1.1,1.1)*(hand.side==='Right'?1:1);
+  hand.targetRoll=clamp(-Math.atan2(dx,-dy),-1.1,1.1);
   hand.targetPitch=clamp((my-0.55)*0.55,-0.35,0.45);
   // dita vere: piega da landmark
   var curls=FINGERS.map(function(f){return fingerCurl(lm,f);});
   if(g.name==='pinch'){curls[0]=Math.max(curls[0],0.42);}
   setHandCurl(hand,curls,thumbCurl(lm));
+  if(gap>700){
+    // ricompare dove la camera la rivede, senza volare dal vecchio posto
+    hand.pos.copy(hand.targetPos);
+    hand.roll=hand.targetRoll;hand.pitch=hand.targetPitch;
+    hand.fingers.forEach(function(f){f.curl=f.targetCurl;});
+    hand.thumb.curl=hand.thumb.targetCurl;
+  }
   // gesto stabile: 3 risultati uguali di fila
   if(g.name===hand.gesture)hand.stableCount++;
   else{hand.gesture=g.name;hand.stableCount=1;}
@@ -1995,22 +2073,27 @@ function applyLandmarks(hand,lm){
     onStableGesture(hand,g.name,hand.prevGesture);
   }
 }
+var CAM_CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+var camCtx=null,camLastDraw=0;
 function drawCamPreview(results){
   if(!state.previewOn)return;
-  var canvas=$('camCanvas'),ctx=canvas.getContext('2d');
-  var video=$('camVideo');
+  var t=now();
+  if(t-camLastDraw<66)return; // anteprima a ~15 fps: e una diagnosi, non il gioco
+  camLastDraw=t;
+  var canvas=$('camCanvas');
+  if(!camCtx)camCtx=canvas.getContext('2d');
+  var ctx=camCtx,video=$('camVideo');
   ctx.save();
   ctx.translate(canvas.width,0);ctx.scale(-1,1); // specchio: come uno specchio vero
   if(video.readyState>=2)ctx.drawImage(video,0,0,canvas.width,canvas.height);
   ctx.restore();
-  var CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
-    [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
   var list=results.multiHandLandmarks||[],handed=results.multiHandedness||[];
   list.forEach(function(lm,i){
     var side=detectHandSide(lm,handed[i]?handed[i].label:null);
     ctx.strokeStyle=side==='Right'?'#ffd98a':'#7dd3fc';
     ctx.lineWidth=2;ctx.beginPath();
-    CONN.forEach(function(c){
+    CAM_CONN.forEach(function(c){
       ctx.moveTo((1-lm[c[0]].x)*canvas.width,lm[c[0]].y*canvas.height);
       ctx.lineTo((1-lm[c[1]].x)*canvas.width,lm[c[1]].y*canvas.height);
     });
@@ -2025,6 +2108,10 @@ function drawCamPreview(results){
   });
 }
 function updateHandStatus(){
+  var key=(hands.Left.present?hands.Left.stableGesture:'-')+'|'+
+          (hands.Right.present?hands.Right.stableGesture:'-');
+  if(key===updateHandStatus._key)return; // niente scritture DOM a ogni fotogramma
+  updateHandStatus._key=key;
   $('dotL').className='dot'+(hands.Left.present?' ok':'');
   $('dotR').className='dot'+(hands.Right.present?' ok':'');
   $('gestL').textContent=hands.Left.present?'· '+(GESTURE_LABEL[hands.Left.stableGesture]||''):'· non vista';
@@ -2110,10 +2197,11 @@ function toggleBook(open){
   if(open)selectSpell(state.selectedSpell,false);
 }
 function enterGym(mode){
-  state.mode=mode;state.started=true;
+  state.mode=mode;state.started=true;state.startedAt=now();
   $('startOverlay').classList.add('hidden');
   $('calibOverlay').classList.add('hidden');
-  hands.Left.root.visible=true;hands.Right.root.visible=true;
+  // la visibilita la decide il rilevamento (webcam) o il mouse: qui
+  // nessuna mano viene forzata a schermo
   poseHand(hands.Left,'riposo');poseHand(hands.Right,'riposo');
   selectSpell(state.selectedSpell,false);
   if(mode==='mouse'){
@@ -2121,7 +2209,7 @@ function enterGym(mode){
     $('handStatus').classList.remove('on');
     toast('Modalità mouse','Muovi la mano col mouse · B Libro · 1–6 incantesimi · R torre · F schermo intero');
   }else{
-    toast('Palestra del Mago','Le tue mani sono la magia · B per il Libro');
+    toast('Palestra del Mago','Mostra una mano alla webcam: compare. Nascondila: sparisce · B Libro');
   }
 }
 function initUI(){
@@ -2199,9 +2287,9 @@ var perf={frames:0,windowStart:0,fps:0,lowTime:0};
 function applyQuality(level){
   state.quality=level;
   if(level===0){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));sunLight.castShadow=true;}
-  if(level===1){renderer.setPixelRatio(1.15);sunLight.castShadow=true;
+  if(level===1){renderer.setPixelRatio(0.9);sunLight.castShadow=true;
     toast('Qualità adattata','Risoluzione ridotta per più fluidità');}
-  if(level===2){renderer.setPixelRatio(1);sunLight.castShadow=false;
+  if(level===2){renderer.setPixelRatio(0.75);sunLight.castShadow=false;
     toast('Qualità adattata','Ombre disattivate per più fluidità');}
 }
 function animate(){
@@ -2252,9 +2340,9 @@ function animate(){
       lt.className=trackStats.latency>90?'low':'';
     }else{ft.textContent='–';lt.textContent='–';}
     // degradazione automatica qualità rendering
-    if(state.started&&perf.fps<38&&state.quality<2){
+    if(state.started&&perf.fps<45&&state.quality<2&&tNow-(state.startedAt||0)>3500){
       perf.lowTime+=0.5;
-      if(perf.lowTime>=2.5){perf.lowTime=0;applyQuality(state.quality+1);}
+      if(perf.lowTime>=1.5){perf.lowTime=0;applyQuality(state.quality+1);}
     }else perf.lowTime=0;
   }
 }

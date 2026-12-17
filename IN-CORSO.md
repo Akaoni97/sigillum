@@ -16,4 +16,5 @@ Registro di coordinamento per chi lavora alla repo (Nicholas, Kael, Claude, Code
 
 | Chi | Area | Stato | Note |
 |---|---|---|---|
-| Kael | Hosting GitHub Pages + prima pubblicazione palestra | IN CORSO 2026-12-17 | Repo pubblica creata su ok di Nicholas per sbloccare la webcam fuori dall'iframe Muse |
+| Kael | Hosting GitHub Pages + prima pubblicazione palestra | FATTO 2026-12-17 | Repo pubblica creata su ok di Nicholas; sito live https://akaoni97.github.io/sigillum/; playtest Nicholas ok (40 FPS gioco / 43 FPS mani / 20 ms) |
+| Kael | Mani: orientamento dorso, visibilità solo se rilevate, ottimizzazione tracciamento | FATTO 2026-12-17, playtest pendente | Pubblicato su ok di Nicholas; nuovi FPS e verso mani da verificare sul suo PC |
