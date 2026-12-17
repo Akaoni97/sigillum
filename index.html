@@ -15,58 +15,58 @@
   #scene{position:fixed;inset:0}
   #scene canvas{display:block}
   button{font-family:inherit;cursor:pointer;min-height:36px}
-  .plate{background:linear-gradient(160deg,rgba(24,16,10,.88),rgba(38,24,12,.82));
-    border:1px solid rgba(216,164,65,.55);border-radius:10px;
-    box-shadow:0 6px 24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,214,140,.18);backdrop-filter:blur(6px)}
-  /* ---------- HUD superiore ---------- */
+  .plate{background:linear-gradient(160deg,rgba(24,16,10,.74),rgba(38,24,12,.68));
+    border:1px solid rgba(216,164,65,.5);border-radius:10px;
+    box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,214,140,.16);backdrop-filter:blur(6px)}
+  /* ---------- HUD: solo ai bordi, centro e mani sempre liberi ---------- */
   #hudTop{position:fixed;top:10px;left:12px;right:12px;display:flex;gap:10px;align-items:flex-start;
     justify-content:space-between;pointer-events:none;z-index:20}
-  #brand{padding:8px 16px 7px;pointer-events:auto}
-  #brand h1{margin:0;font-family:Cinzel,Georgia,serif;font-size:24px;letter-spacing:.22em;font-weight:900;
+  #brand{padding:6px 13px 5px;pointer-events:auto}
+  #brand h1{margin:0;font-family:Cinzel,Georgia,serif;font-size:19px;letter-spacing:.22em;font-weight:900;
     color:#ffd98a;text-shadow:0 2px 10px rgba(255,160,40,.35)}
-  #brand p{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#d9bd8a}
-  #perf{padding:8px 14px;display:flex;gap:18px;pointer-events:auto;font-variant-numeric:tabular-nums}
-  .perfBox{text-align:center;min-width:74px}
-  .perfBox b{display:block;font-size:26px;line-height:1;color:#ffe9b0}
-  .perfBox span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#cdb083}
+  #brand p{margin:0;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#d9bd8a}
+  #perf{padding:5px 11px;display:flex;gap:13px;pointer-events:auto;font-variant-numeric:tabular-nums}
+  .perfBox{text-align:center;min-width:56px}
+  .perfBox b{display:block;font-size:20px;line-height:1;color:#ffe9b0}
+  .perfBox span{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:#cdb083}
   .perfBox b.low{color:#ff9d6b}
   /* ---------- HUD inferiore ---------- */
   #hudBottom{position:fixed;left:12px;right:12px;bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     display:flex;gap:10px;align-items:flex-end;justify-content:space-between;z-index:20;pointer-events:none}
-  #spellPlate{padding:10px 16px;pointer-events:auto;max-width:520px}
-  #spellName{font-family:Cinzel,Georgia,serif;font-size:21px;font-weight:700;letter-spacing:.06em;color:#ffe9b0}
-  #spellHint{font-size:15px;color:#e8d5ae;line-height:1.25;margin-top:2px}
-  #chargeWrap{height:8px;border:1px solid rgba(216,164,65,.6);border-radius:4px;margin-top:8px;overflow:hidden;background:rgba(0,0,0,.5)}
+  #spellPlate{padding:7px 12px 8px;pointer-events:auto;max-width:372px}
+  #spellName{font-family:Cinzel,Georgia,serif;font-size:17px;font-weight:700;letter-spacing:.06em;color:#ffe9b0}
+  #spellHint{font-size:13.5px;color:#e8d5ae;line-height:1.22;margin-top:1px}
+  #chargeWrap{height:6px;border:1px solid rgba(216,164,65,.55);border-radius:4px;margin-top:6px;overflow:hidden;background:rgba(0,0,0,.45)}
   #chargeBar{height:100%;width:0%;background:linear-gradient(90deg,#b45309,#f59e0b,#fde68a);transition:width .05s linear}
-  #controls{display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:auto}
-  .btnRow{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-  .hbtn{background:linear-gradient(180deg,rgba(64,40,16,.92),rgba(40,25,11,.92));color:#ffe9b0;
-    border:1px solid rgba(216,164,65,.65);border-radius:8px;padding:8px 14px;font-size:15px;font-weight:600;letter-spacing:.04em}
+  #controls{display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:auto}
+  .btnRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:640px}
+  .hbtn{background:linear-gradient(180deg,rgba(64,40,16,.82),rgba(40,25,11,.82));color:#ffe9b0;
+    border:1px solid rgba(216,164,65,.6);border-radius:8px;padding:6px 11px;font-size:13.5px;font-weight:600;letter-spacing:.03em;min-height:32px}
   .hbtn:hover{border-color:#ffd98a;color:#fff3d6}
   .hbtn.on{background:linear-gradient(180deg,#8a5a14,#5f3c0c);color:#fff7e0}
-  #scorePlate{padding:8px 14px;pointer-events:auto;text-align:center}
-  #scorePlate b{font-size:22px;color:#ffe9b0;display:block;line-height:1}
-  #scorePlate span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#cdb083}
-  /* ---------- barra sigilli ---------- */
-  #sealBar{position:fixed;left:50%;transform:translateX(-50%);bottom:118px;z-index:21;
-    padding:10px 18px 12px;text-align:center;display:none;min-width:340px}
+  #scorePlate{padding:5px 12px;pointer-events:auto;text-align:center}
+  #scorePlate b{font-size:18px;color:#ffe9b0;display:inline;line-height:1;margin-right:7px}
+  #scorePlate span{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:#cdb083}
+  /* ---------- barra sigilli: IN ALTO, mai davanti alle mani ---------- */
+  #sealBar{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:21;
+    padding:6px 14px 7px;text-align:center;display:none;max-width:min(560px,calc(100vw - 620px))}
   #sealBar.on{display:block}
-  #sealTitle{font-family:Cinzel,Georgia,serif;font-size:15px;letter-spacing:.14em;color:#ffd98a;margin-bottom:6px}
-  #sealSteps{display:flex;gap:10px;justify-content:center;align-items:center}
-  .sealStep{width:58px;padding:6px 0 4px;border:1px solid rgba(216,164,65,.4);border-radius:8px;background:rgba(0,0,0,.35);color:#cdb083}
-  .sealStep svg{width:26px;height:26px}
-  .sealStep div{font-size:12px;font-weight:700;letter-spacing:.06em}
+  #sealTitle{font-family:Cinzel,Georgia,serif;font-size:12.5px;letter-spacing:.14em;color:#ffd98a;margin-bottom:3px;white-space:nowrap}
+  #sealSteps{display:flex;gap:7px;justify-content:center;align-items:center}
+  .sealStep{width:56px;padding:3px 0 2px;border:1px solid rgba(216,164,65,.4);border-radius:8px;background:rgba(0,0,0,.3);color:#cdb083}
+  .sealStep svg{width:20px;height:20px}
+  .sealStep div{font-size:10.5px;white-space:nowrap;font-weight:700;letter-spacing:.05em;line-height:1.1}
   .sealStep.done{border-color:#fbbf24;color:#ffe9b0;background:rgba(146,90,10,.45);box-shadow:0 0 14px rgba(251,191,36,.45)}
   .sealStep.next{border-color:#fff0c0;color:#fff7e0;animation:pulse 1s infinite alternate}
   @keyframes pulse{from{box-shadow:0 0 4px rgba(255,220,140,.2)}to{box-shadow:0 0 16px rgba(255,220,140,.65)}}
-  #sealMeta{margin-top:6px;font-size:14px;color:#e8d5ae;font-variant-numeric:tabular-nums}
-  #sealPad{display:flex;gap:6px;justify-content:center;margin-top:8px}
-  .sealPadBtn{background:rgba(0,0,0,.4);border:1px solid rgba(216,164,65,.5);color:#e8d5ae;border-radius:7px;
-    padding:5px 9px;font-size:13px;font-weight:600}
+  #sealMeta{margin-top:3px;font-size:12.5px;color:#e8d5ae;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #sealPad{display:flex;gap:4px;justify-content:center;margin-top:4px}
+  .sealPadBtn{background:rgba(0,0,0,.35);border:1px solid rgba(216,164,65,.45);color:#e8d5ae;border-radius:7px;
+    padding:2px 7px;font-size:11.5px;font-weight:600;min-height:24px}
   .sealPadBtn:hover{border-color:#ffd98a;color:#fff3d6}
   .sealPadBtn kbd{color:#ffd98a;font-family:inherit}
   /* ---------- anteprima webcam ---------- */
-  #camWrap{position:fixed;right:12px;top:104px;z-index:19;width:240px;padding:6px;display:none}
+  #camWrap{position:fixed;right:12px;top:64px;z-index:19;width:188px;padding:5px;display:none;opacity:.94}
   #camWrap.on{display:block}
   /* Anteprime su CANVAS (calibrazione e partita): l'elemento video vero
      non si vede mai, non si sposta mai nel DOM e non cambia mai misura.
@@ -78,17 +78,24 @@
   #camCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;background:#000}
   #camVideo{position:fixed;left:0;bottom:0;width:320px;height:240px;opacity:0;
     pointer-events:none;z-index:-1}
-  #camLabel{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#cdb083;text-align:center;padding-top:4px}
-  #handStatus{position:fixed;left:12px;top:104px;z-index:19;padding:8px 14px;font-size:15px;display:none}
+  #camLabel{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#cdb083;text-align:center;padding-top:3px}
+  #handStatus{position:fixed;left:12px;top:64px;z-index:19;padding:6px 11px;font-size:14px;display:none;min-width:196px}
   #handStatus.on{display:block}
-  #handStatus .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#5b4632;margin:0 6px 0 2px;vertical-align:middle}
+  .handRow{display:flex;align-items:center;gap:6px;line-height:1.45;white-space:nowrap}
+  .handRow .handName{color:#cdb083;font-size:12px;letter-spacing:.08em;text-transform:uppercase;width:52px}
+  .handRow .gestLabel{font-weight:700;color:#ffe9b0;min-width:104px}
+  .handRow .gestLabel.open{color:#7ee787}
+  .openMeter{display:inline-block;width:42px;height:5px;border-radius:3px;background:rgba(0,0,0,.55);
+    border:1px solid rgba(216,164,65,.45);overflow:hidden;vertical-align:middle}
+  .openMeter i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#b45309,#fbbf24,#7ee787)}
+  #handStatus .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#5b4632;vertical-align:middle;flex:none}
   #handStatus .dot.ok{background:#7ee787;box-shadow:0 0 8px #7ee787}
-  /* ---------- toast / centro ---------- */
-  #toast{position:fixed;left:50%;top:16%;transform:translate(-50%,0);z-index:30;padding:12px 26px;text-align:center;
-    font-family:Cinzel,Georgia,serif;font-size:24px;font-weight:700;letter-spacing:.08em;color:#ffe9b0;
-    opacity:0;pointer-events:none;transition:opacity .25s}
-  #toast small{display:block;font-family:Rajdhani,sans-serif;font-size:15px;letter-spacing:.05em;color:#e8d5ae;margin-top:2px}
-  #errBox{position:fixed;left:12px;bottom:130px;z-index:60;max-width:70vw;padding:10px 14px;display:none;
+  /* ---------- toast: striscia in alto, sotto i sigilli, fuori dalle mani ---------- */
+  #toast{position:fixed;left:50%;top:150px;transform:translate(-50%,0);z-index:30;padding:7px 20px;text-align:center;
+    font-family:Cinzel,Georgia,serif;font-size:19px;font-weight:700;letter-spacing:.07em;color:#ffe9b0;
+    opacity:0;pointer-events:none;transition:opacity .25s;max-width:88vw}
+  #toast small{display:block;font-family:Rajdhani,sans-serif;font-size:13.5px;letter-spacing:.04em;color:#e8d5ae;margin-top:1px}
+  #errBox{position:fixed;left:12px;top:150px;z-index:60;max-width:70vw;padding:10px 14px;display:none;
     background:rgba(90,10,10,.92);border:1px solid #f87171;border-radius:8px;font-size:14px;color:#fecaca}
   /* ---------- pannelli (start / calibrazione / libro) ---------- */
   .overlay{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
@@ -144,12 +151,23 @@
   .card .seq{display:flex;gap:6px;align-items:center;margin:5px 0 2px;color:#ffd98a;font-weight:700;font-size:14px;flex-wrap:wrap}
   .card .seq svg{width:18px;height:18px;vertical-align:-3px}
   .card .mastery{font-size:13px;color:#bfa67e;margin-top:5px}
+  @media (max-width:1240px){
+    /* finestra ridotta: sigilli sotto la riga titolo/FPS, sempre in alto */
+    #sealBar{top:62px;max-width:94vw}
+    #toast{top:196px}
+    #handStatus{top:62px}
+    #camWrap{top:62px}
+  }
   @media (max-width:820px){
-    #brand h1{font-size:17px}#brand p{display:none}
-    #perf{gap:10px;padding:6px 10px}.perfBox{min-width:56px}.perfBox b{font-size:19px}
-    #spellPlate{max-width:56vw;padding:8px 12px}#spellName{font-size:16px}#spellHint{font-size:13px}
-    #camWrap{width:150px;top:86px}#handStatus{top:86px;font-size:13px}
-    #sealBar{bottom:150px;min-width:0;width:94vw}
+    #brand h1{font-size:15px}#brand p{display:none}
+    #perf{gap:8px;padding:5px 8px}.perfBox{min-width:46px}.perfBox b{font-size:16px}
+    #spellPlate{max-width:52vw;padding:7px 10px}#spellName{font-size:15px}#spellHint{font-size:12px}
+    #camWrap{width:128px;top:56px}#handStatus{top:56px;font-size:12.5px;min-width:0;padding:5px 8px}
+    .handRow .handName{display:none}.handRow .gestLabel{min-width:88px}.openMeter{width:30px}
+    #sealBar{top:56px;width:96vw;padding:5px 8px 6px}
+    #sealMeta{white-space:normal}
+    #toast{top:214px;font-size:16px}
+    .hbtn{font-size:12px;padding:5px 8px}
     .panel{padding:20px}.panel h2{font-size:30px}
     #scorePlate{display:none}
   }
@@ -167,9 +185,9 @@
   </div>
 </div>
 
-<div id="handStatus" class="plate">
-  <div><span class="dot" id="dotL"></span>Mano sinistra <span id="gestL"></span></div>
-  <div><span class="dot" id="dotR"></span>Mano destra <span id="gestR"></span></div>
+<div id="handStatus" class="plate" title="Cosa il gioco legge dalle tue mani: posa e apertura delle dita">
+  <div class="handRow"><span class="dot" id="dotL"></span><span class="handName">Sinistra</span><span class="gestLabel" id="gestL">non vista</span><span class="openMeter"><i id="openL"></i></span></div>
+  <div class="handRow"><span class="dot" id="dotR"></span><span class="handName">Destra</span><span class="gestLabel" id="gestR">non vista</span><span class="openMeter"><i id="openR"></i></span></div>
 </div>
 
 <div id="camWrap" class="plate">
@@ -202,6 +220,7 @@
       <button class="hbtn" id="btnBook">Libro Magico (B)</button>
       <button class="hbtn" id="btnTower">Ricostruisci torre (R)</button>
       <button class="hbtn" id="btnClash">Scontro dei Palmi (C)</button>
+      <button class="hbtn on" id="btnSound">Suoni: sì (M)</button>
       <button class="hbtn" id="btnFull">Schermo intero (F)</button>
     </div>
   </div>
@@ -222,7 +241,7 @@
     <button class="bigBtn" id="btnStartCam">Attiva la webcam e calibra le mani</button>
     <button class="ghostBtn" id="btnStartMouse">Prova col mouse, senza webcam</button>
     <p class="privacy">Le immagini della webcam sono elaborate solo in locale, nel tuo browser: nessun video viene inviato o salvato.
-       Contatori FPS in alto a destra: gioco e tracciamento mani separati.</p>
+       Contatori FPS in alto a destra: gioco e tracciamento mani separati. Suoni degli incantesimi sintetizzati dal gioco: tasto <b>M</b> per accenderli e spegnerli.</p>
   </div>
 </div>
 
@@ -293,27 +312,79 @@ var now=function(){return performance.now();};
 
 /* ============ classificazione gesti (21 landmark MediaPipe) ============ */
 var FINGERS=[
-  {name:'indice',mcp:5,pip:6,tip:8},{name:'medio',mcp:9,pip:10,tip:12},
-  {name:'anulare',mcp:13,pip:14,tip:16},{name:'mignolo',mcp:17,pip:18,tip:20}];
-function classifyGesture(lm){
-  if(!lm||lm.length<21)return{name:'nessuna',extended:[],palm:null};
+  {name:'indice',mcp:5,pip:6,dip:7,tip:8},{name:'medio',mcp:9,pip:10,dip:11,tip:12},
+  {name:'anulare',mcp:13,pip:14,dip:15,tip:16},{name:'mignolo',mcp:17,pip:18,dip:19,tip:20}];
+/* Apertura di un dito 0..1 da tre misure normalizzate sulla mano stessa,
+   quindi robuste a distanza, inclinazione e scorcio prospettico:
+   - rettilineita': distanza nocca->punta diviso la lunghezza dei tre
+     segmenti (1 = dito dritto, ~0.35 = dito ripiegato a pugno);
+   - angolo alla nocca intermedia (pip): dritto = 1, piegato a 90 = 0.5;
+   - portata: quanto la punta si allontana dal polso rispetto alla nocca.
+   Un palmo aperto vero ma non iperesteso, con la mano inclinata, sta
+   intorno a 0.55-0.75: le soglie sotto lo prendono senza pretendere
+   dita da ballerina. Un pugno vero sta sotto 0.35. */
+function fingerOpenness(lm,f){
+  var mcp=lm[f.mcp],pip=lm[f.pip],dip=lm[f.dip],tip=lm[f.tip],wrist=lm[0];
+  var seg=dist2d(mcp,pip)+dist2d(pip,dip)+dist2d(dip,tip);
+  var straight=dist2d(mcp,tip)/Math.max(seg,0.0001);
+  var ax=mcp.x-pip.x,ay=mcp.y-pip.y,bx=tip.x-pip.x,by=tip.y-pip.y;
+  var la=Math.sqrt(ax*ax+ay*ay),lb=Math.sqrt(bx*bx+by*by);
+  var cos=(la>0.0001&&lb>0.0001)?clamp((ax*bx+ay*by)/(la*lb),-1,1):-1;
+  var extension=(-cos+1)/2; // 1 dritto, 0 ripiegato del tutto
+  var reach=dist2d(tip,wrist)/Math.max(dist2d(mcp,wrist),0.0001);
+  return clamp(
+    0.45*clamp((straight-0.38)/0.5,0,1)+
+    0.35*clamp((extension-0.25)/0.65,0,1)+
+    0.20*clamp((reach-1.02)/0.65,0,1),0,1);
+}
+function classifyGesture(lm,prevName){
+  if(!lm||lm.length<21)return{name:'nessuna',extended:[],scores:[],openScore:0,palm:null};
   var wrist=lm[0];
-  var extended=FINGERS.map(function(f){
-    var dTip=dist2d(lm[f.tip],wrist),dPip=dist2d(lm[f.pip],wrist),dMcp=dist2d(lm[f.mcp],wrist);
-    return dTip>dPip*1.12&&dTip>dMcp*1.35;});
-  var n=extended.filter(Boolean).length;
+  var scores=FINGERS.map(function(f){return fingerOpenness(lm,f);});
+  var extended=scores.map(function(s){return s>=0.5;});
+  var strong=scores.filter(function(s){return s>=0.55;}).length;
+  var medium=scores.filter(function(s){return s>=0.42;}).length;
+  var mean=(scores[0]+scores[1]+scores[2]+scores[3])/4;
   var palm={x:(lm[0].x+lm[5].x+lm[9].x+lm[13].x+lm[17].x)/5,
             y:(lm[0].y+lm[5].y+lm[9].y+lm[13].y+lm[17].y)/5};
   var handSize=Math.max(dist2d(lm[9],wrist),0.001);
-  var isPinch=dist2d(lm[4],lm[8])<handSize*0.42&&dist2d(lm[8],wrist)>handSize*1.25;
+  var isPinch=dist2d(lm[4],lm[8])<handSize*0.46&&dist2d(lm[8],wrist)>handSize*1.18&&scores[0]<0.78;
   var name;
   if(isPinch)name='pinch';
-  else if(extended[0]&&extended[1]&&!extended[2]&&!extended[3])name='due-dita';
-  else if(extended[0]&&n===1)name='indice';
-  else if(n===0)name='pugno';
-  else if(n>=3)name='aperta';
+  else if(scores[0]>=0.55&&scores[1]>=0.55&&scores[2]<=0.42&&scores[3]<=0.42)name='due-dita';
+  else if(scores[0]>=0.55&&scores[1]<=0.42&&scores[2]<=0.42&&scores[3]<=0.42)name='indice';
+  else if(strong===0&&mean<=0.42)name='pugno';
+  else if(strong>=3||(strong>=2&&medium>=3&&mean>=0.48)||mean>=0.56)name='aperta';
+  /* isteresi: chi e' gia' aperto resta aperto finche' non chiude davvero
+     (pugno/due-dita/indice qui sopra vincono sempre), cosi' un palmo che
+     trema o si inclina non sfarfalla tra aperta e incerta */
+  else if(prevName==='aperta'&&medium>=2&&mean>=0.42)name='aperta';
+  else if(medium===0)name='pugno';
   else name='altra';
-  return{name:name,extended:extended,palm:palm,handSize:handSize};
+  return{name:name,extended:extended,scores:scores,openScore:mean,palm:palm,handSize:handSize};
+}
+/* Conferma temporale anti-sfarfallio: un gesto nuovo diventa stabile
+   dopo 2 risultati uguali di fila e almeno ~30ms (a 25 FPS mani sono
+   circa 40ms, nessun ritardo percepibile; un singolo fotogramma
+   sbagliato non fa partire niente). La posa incerta 'altra' non
+   cancella il gesto stabile: durante una transizione pugno->aperta
+   l'apertura scatta una volta sola. Ritorna true se lo stabile cambia. */
+function confirmGesture(st,raw,t){
+  if(raw===st.stableGesture){st.candidateGesture=raw;st.candidateCount=0;return false;}
+  if(raw==='altra'||raw==='nessuna'){
+    if(t-(st.candidateSince||0)>220){st.candidateGesture=raw;st.candidateCount=0;}
+    return false;
+  }
+  if(st.candidateGesture!==raw){
+    st.candidateGesture=raw;st.candidateCount=1;st.candidateSince=t;return false;
+  }
+  st.candidateCount++;
+  if(st.candidateCount>=2&&t-st.candidateSince>=30){
+    st.prevGesture=st.stableGesture;
+    st.stableGesture=raw;st.gestureSince=t;st.candidateCount=0;
+    return true;
+  }
+  return false;
 }
 /* MediaPipe assume immagine specchiata (selfie); noi gli diamo il frame
    grezzo della webcam, quindi l'etichetta va scambiata: così la mano
@@ -349,8 +420,8 @@ var SEALS={
   'pinch':{name:'Uccello',desc:'pollice e indice uniti',key:'H',icon:svgIcon('<circle cx="10" cy="9" r="4"/><path d="M13 12l6 7M7 21c2-4 5-6 9-6"/>')}
 };
 var SEAL_ORDER=['aperta','pugno','due-dita','indice','pinch'];
-var GESTURE_LABEL={'aperta':'Palmo aperto · Drago','pugno':'Pugno · Serpente','due-dita':'Due dita · Tigre',
-  'indice':'Indice · Cavallo','pinch':'Pinza · Uccello','altra':'…','nessuna':''};
+var GESTURE_LABEL={'aperta':'Aperta · Drago','pugno':'Pugno · Serpente','due-dita':'Due dita · Tigre',
+  'indice':'Indice · Cavallo','pinch':'Pinza · Uccello','altra':'Posa incerta','nessuna':'non vista'};
 var SPELLS=[
  {id:'esplosione',kind:'base',name:'Esplosione',color:0xffd27a,css:'#f59e0b',
   icon:svgIcon('<circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/>'),
@@ -430,44 +501,283 @@ var state={
 var aim={x:0,y:3.4,z:-8};           // punto mirato sul piano della torre
 var TOWER_Z=-8;
 
-/* ============ audio sintetizzato ============ */
-var AC=null;
+/* ============ audio sintetizzato: identita' per incantesimo ============
+   Nessun asset esterno: tutto WebAudio, a strati (transiente + corpo +
+   coda) con riverbero generato e compressore/limiter sul master, cosi'
+   i suoni sono grossi senza clipparsi. L'audio nasce solo dopo la prima
+   interazione dell'utente (ensureAudio dai pulsanti/tasti); tasto M o
+   pulsante «Suoni» per il mute. */
+var AC=null,masterGain=null,noiseCache=null;
 function ensureAudio(){
-  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}}
+  if(!AC){
+    try{
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      var comp=AC.createDynamicsCompressor();
+      comp.threshold.value=-14;comp.knee.value=18;comp.ratio.value=12;
+      comp.attack.value=0.003;comp.release.value=0.24;
+      comp.connect(AC.destination);
+      masterGain=AC.createGain();
+      masterGain.gain.value=state.audioOn?0.85:0;
+      masterGain.connect(comp);
+      // riverbero corto da impulso generato: da' aria e grandezza
+      try{
+        var verb=AC.createConvolver();
+        var len=Math.floor(AC.sampleRate*1.5);
+        var ir=AC.createBuffer(2,len,AC.sampleRate);
+        for(var ch=0;ch<2;ch++){
+          var d=ir.getChannelData(ch),lp=0;
+          for(var i=0;i<len;i++){
+            var white=(Math.random()*2-1)*Math.pow(1-i/len,2.4);
+            lp+=0.32*(white-lp); // impulso scurito: niente sibilo
+            d[i]=lp*0.9;
+          }
+        }
+        verb.buffer=ir;
+        var wet=AC.createGain();wet.gain.value=0.22;
+        masterGain.connect(verb);verb.connect(wet);wet.connect(comp);
+      }catch(e){}
+    }catch(e){AC=null;masterGain=null;}
+  }
   if(AC&&AC.state==='suspended')AC.resume();
 }
-function noiseBuf(dur){
-  var len=Math.floor(AC.sampleRate*dur),buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
-  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
-  return buf;
+function setAudioOn(on){
+  state.audioOn=on;
+  if(AC&&masterGain)
+    masterGain.gain.setTargetAtTime(on?0.85:0,AC.currentTime,0.03);
+  var b=$('btnSound');
+  if(b){b.textContent=on?'Suoni: sì (M)':'Suoni: no (M)';b.classList.toggle('on',on);}
 }
-function tone(freq0,freq1,dur,type,vol){
-  if(!AC||!state.audioOn)return;
-  var t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
-  o.type=type||'sine';o.frequency.setValueAtTime(freq0,t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(freq1,1),t+dur);
-  g.gain.setValueAtTime(vol||0.15,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+0.02);
+function sharedNoise(){
+  if(!noiseCache){
+    var len=AC.sampleRate*2;
+    noiseCache=AC.createBuffer(1,len,AC.sampleRate);
+    var d=noiseCache.getChannelData(0);
+    for(var i=0;i<len;i++)d[i]=Math.random()*2-1;
+  }
+  return noiseCache;
 }
-function noiseHit(dur,filterFreq,vol,type){
-  if(!AC||!state.audioOn)return;
-  var t=AC.currentTime,src=AC.createBufferSource();src.buffer=noiseBuf(dur);
-  var f=AC.createBiquadFilter();f.type=type||'lowpass';f.frequency.value=filterFreq;
-  var g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t);
+function envNode(vol,attack,dur,delay){
+  var t=AC.currentTime+(delay||0);
+  var g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(Math.max(vol,0.0002),t+Math.max(attack,0.004));
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  g.connect(masterGain);
+  return{g:g,t:t};
 }
+function tone(freq0,freq1,dur,type,vol,delay){
+  if(!AC||!masterGain)return;
+  var e=envNode(vol||0.15,0.008,dur,delay);
+  var o=AC.createOscillator();
+  o.type=type||'sine';
+  o.frequency.setValueAtTime(Math.max(freq0,1),e.t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(freq1,1),e.t+dur);
+  o.connect(e.g);o.start(e.t);o.stop(e.t+dur+0.05);
+}
+/* rumore filtrato con spazzata di frequenza: f0 -> f1 nel tempo dur */
+function noiseHit(dur,f0,f1,vol,type,delay,q,attack){
+  if(!AC||!masterGain)return;
+  var e=envNode(vol,attack||0.006,dur,delay);
+  var src=AC.createBufferSource();
+  src.buffer=sharedNoise();src.loop=true;
+  src.playbackRate.value=0.85+Math.random()*0.3;
+  var f=AC.createBiquadFilter();
+  f.type=type||'lowpass';f.Q.value=q||0.7;
+  f.frequency.setValueAtTime(Math.max(f0,20),e.t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(f1||f0,20),e.t+dur);
+  src.connect(f);f.connect(e.g);
+  src.start(e.t,Math.random()*1.4);src.stop(e.t+dur+0.05);
+}
+/* --- carica crescente (Esplosione/Meteora) e ronzio Telecinesi --- */
+var chargeSound=null,teleSound=null;
+function startChargeSound(kind){
+  if(!AC||!masterGain||chargeSound)return;
+  var t=AC.currentTime;
+  var osc=AC.createOscillator();osc.type=kind==='meteora'?'sawtooth':'triangle';
+  var sub=AC.createOscillator();sub.type='sine';
+  var f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=6;
+  var g=AC.createGain();g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.05,t+0.12);
+  osc.connect(f);sub.connect(f);f.connect(g);g.connect(masterGain);
+  osc.start(t);sub.start(t);
+  chargeSound={osc:osc,sub:sub,filter:f,gain:g,kind:kind};
+}
+function updateChargeSound(level){
+  if(!chargeSound||!AC)return;
+  var t=AC.currentTime,base=chargeSound.kind==='meteora'?52:82;
+  var freq=base+level*(chargeSound.kind==='meteora'?150:330);
+  chargeSound.osc.frequency.setTargetAtTime(freq,t,0.05);
+  chargeSound.sub.frequency.setTargetAtTime(freq/2,t,0.05);
+  chargeSound.filter.frequency.setTargetAtTime(240+level*2400,t,0.05);
+  chargeSound.gain.gain.setTargetAtTime(0.035+level*0.075,t,0.06);
+}
+function stopChargeSound(){
+  if(!chargeSound)return;
+  var c=chargeSound;chargeSound=null;
+  if(!AC)return;
+  var t=AC.currentTime;
+  c.gain.gain.cancelScheduledValues(t);
+  c.gain.gain.setTargetAtTime(0.0001,t,0.03);
+  try{c.osc.stop(t+0.18);c.sub.stop(t+0.18);}catch(e){}
+}
+function startTeleSound(){
+  if(!AC||!masterGain||teleSound)return;
+  var t=AC.currentTime;
+  var osc=AC.createOscillator();osc.type='sine';osc.frequency.value=196;
+  var osc2=AC.createOscillator();osc2.type='triangle';osc2.frequency.value=294;
+  var lfo=AC.createOscillator();lfo.frequency.value=7.5;
+  var lfoGain=AC.createGain();lfoGain.gain.value=26;
+  lfo.connect(lfoGain);lfoGain.connect(osc.frequency);
+  var g=AC.createGain();g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.055,t+0.14);
+  osc.connect(g);osc2.connect(g);g.connect(masterGain);
+  osc.start(t);osc2.start(t);lfo.start(t);
+  teleSound={osc:osc,osc2:osc2,lfo:lfo,gain:g};
+}
+function stopTeleSound(){
+  if(!teleSound)return;
+  var s=teleSound;teleSound=null;
+  if(!AC)return;
+  var t=AC.currentTime;
+  s.gain.gain.cancelScheduledValues(t);
+  s.gain.gain.setTargetAtTime(0.0001,t,0.04);
+  try{s.osc.stop(t+0.22);s.osc2.stop(t+0.22);s.lfo.stop(t+0.22);}catch(e){}
+}
+var lastStoneAt=0;
 var sfx={
-  boom:function(p){noiseHit(0.7,700+p*800,0.5);tone(90,32,0.6,'sine',0.4);},
-  zap:function(){noiseHit(0.28,5200,0.32,'highpass');tone(1400,180,0.22,'sawtooth',0.1);},
-  whoosh:function(){noiseHit(0.55,900,0.3,'bandpass');},
-  freeze:function(){tone(1560,2340,0.4,'sine',0.12);noiseHit(0.35,6000,0.12,'highpass');},
-  shatter:function(){noiseHit(0.3,4200,0.28,'highpass');tone(1900,900,0.18,'triangle',0.1);},
-  seal:function(n){tone(520+n*160,780+n*200,0.16,'triangle',0.16);},
-  ready:function(){tone(660,990,0.25,'triangle',0.18);setTimeout(function(){tone(990,1320,0.3,'triangle',0.16);},110);},
-  grab:function(){tone(300,520,0.14,'sine',0.12);},
-  throwIt:function(){noiseHit(0.3,1200,0.18,'bandpass');},
-  rumble:function(){noiseHit(0.9,220,0.45);tone(55,30,0.9,'sine',0.35);},
-  palmClash:function(){noiseHit(0.45,1600,0.5,'bandpass');tone(210,48,0.55,'sine',0.5);tone(880,1320,0.28,'triangle',0.14);}
+  /* boato grosso: schiocco + corpo che crolla + sub + coda di macerie */
+  boom:function(p){
+    p=clamp(p||0.8,0.15,1.2);
+    noiseHit(0.09,6500,2500,0.34*p,'highpass');
+    noiseHit(0.75,1050,75,0.62*p,'lowpass');
+    tone(118,29,0.85,'sine',0.55*p);
+    tone(59,26,1.05,'sine',0.34*p,0.02);
+    noiseHit(1.1,210,55,0.3*p,'lowpass',0.05);
+  },
+  castBlast:function(p){ // rilascio Esplosione: spinta in avanti
+    noiseHit(0.4,420,2400,0.3,'bandpass',0,1.4,0.05);
+    tone(210+320*p,760+520*p,0.32,'triangle',0.13);
+    noiseHit(0.22,3800,1200,0.16,'highpass',0.03);
+  },
+  fireCast:function(){
+    noiseHit(0.65,300,1500,0.4,'bandpass',0,0.9,0.09);
+    noiseHit(0.5,2400,700,0.2,'lowpass',0.04);
+    for(var i=0;i<6;i++)noiseHit(0.05,3200,1800,0.1,'highpass',0.05+i*0.07+Math.random()*0.04);
+    tone(96,44,0.55,'sine',0.3);
+  },
+  sferaCast:function(){
+    tone(330,990,0.42,'sine',0.16);
+    tone(495,1485,0.42,'triangle',0.08,0.03);
+    noiseHit(0.45,900,2600,0.16,'bandpass',0,3,0.07);
+  },
+  /* fulmine: crepitio di scariche + strappo + tuono corto */
+  zap:function(){
+    for(var i=0;i<5;i++)
+      noiseHit(0.055,7200,3400,0.3-i*0.04,'highpass',i*0.035+Math.random()*0.02);
+    tone(1650,140,0.24,'sawtooth',0.11);
+    noiseHit(0.5,900,90,0.34,'lowpass',0.03);
+    tone(84,36,0.45,'sine',0.3,0.02);
+  },
+  blade:function(){
+    noiseHit(0.3,5200,900,0.3,'bandpass',0,2.2,0.02);
+    tone(2480,1560,0.34,'triangle',0.1);
+    tone(3720,2340,0.22,'sine',0.06,0.02);
+  },
+  shuriken:function(){
+    noiseHit(0.2,4200,7600,0.14,'bandpass',0,4,0.015);
+    tone(2960,4180,0.16,'triangle',0.055);
+  },
+  /* vento: soffio che gonfia e passa */
+  wind:function(){
+    noiseHit(0.85,320,1450,0.42,'bandpass',0,1.1,0.22);
+    noiseHit(0.7,1300,380,0.3,'bandpass',0.16,1.3,0.18);
+    noiseHit(0.9,520,180,0.18,'lowpass',0.05,0.7,0.25);
+  },
+  whoosh:function(){sfx.wind();},
+  /* ghiaccio: cristalli acuti che si formano */
+  freeze:function(){
+    var notes=[1568,2093,2637,3136,4186];
+    notes.forEach(function(n,i){
+      tone(n,n*1.005,0.55,'sine',0.09,i*0.055);
+      tone(n*2,n*2,0.3,'sine',0.028,i*0.055);
+    });
+    noiseHit(0.5,6800,9200,0.1,'highpass',0,0.7,0.06);
+    tone(523,784,0.4,'triangle',0.05);
+  },
+  shatter:function(){
+    noiseHit(0.32,4600,7200,0.26,'highpass');
+    [2349,3136,3951].forEach(function(n,i){tone(n,n*0.82,0.28,'sine',0.07,i*0.03);});
+  },
+  /* cristallo colpito: campanella luminosa */
+  crystal:function(){
+    tone(1760,1752,0.9,'sine',0.17);
+    tone(2637,2620,0.65,'sine',0.1,0.015);
+    tone(3520,3480,0.45,'sine',0.06,0.03);
+    noiseHit(0.24,5800,8400,0.12,'highpass');
+  },
+  /* sigillo corretto: tocco runico che sale di grado in grado */
+  seal:function(n){
+    var scale=[523.25,587.33,659.25,783.99,880];
+    var f=scale[clamp(n,0,scale.length-1)];
+    tone(f,f,0.42,'sine',0.16);
+    tone(f*2,f*2,0.26,'sine',0.06);
+    tone(f*3,f*3,0.14,'triangle',0.03);
+    noiseHit(0.07,5200,6800,0.05,'highpass');
+  },
+  sealError:function(){
+    tone(196,147,0.2,'triangle',0.1);
+    noiseHit(0.12,700,300,0.08,'lowpass');
+  },
+  /* tecnica completata: accordo che si apre */
+  ready:function(){
+    [523.25,659.25,783.99,1046.5].forEach(function(f,i){
+      tone(f,f,0.85,'sine',0.13,i*0.09);
+      tone(f*2,f*2,0.5,'triangle',0.04,i*0.09);
+    });
+    noiseHit(0.6,4800,8200,0.07,'highpass',0.1,0.7,0.12);
+  },
+  grab:function(){
+    tone(262,392,0.22,'sine',0.12);
+    tone(523,784,0.3,'triangle',0.06,0.05);
+    startTeleSound();
+  },
+  throwIt:function(){
+    stopTeleSound();
+    noiseHit(0.38,1500,420,0.26,'bandpass',0,1.6,0.03);
+    tone(392,196,0.3,'sine',0.08);
+  },
+  /* meteora in arrivo: fischio che scende e rimbombo che cresce */
+  meteorIncoming:function(){
+    tone(880,110,0.78,'sine',0.1);
+    noiseHit(0.82,2600,240,0.4,'bandpass',0,1.2,0.3);
+    noiseHit(0.85,420,70,0.36,'lowpass',0.08,0.7,0.35);
+  },
+  /* muro di terra / crollo: rimbombo e macerie */
+  rumble:function(){
+    noiseHit(1.0,240,52,0.5,'lowpass',0,0.7,0.03);
+    tone(62,28,1.0,'sine',0.42);
+    for(var i=0;i<7;i++)
+      noiseHit(0.14,620,180,0.16,'lowpass',0.06+i*0.09+Math.random()*0.05);
+  },
+  debris:function(){
+    for(var i=0;i<6;i++)
+      noiseHit(0.16,840,220,0.14,'lowpass',i*0.1+Math.random()*0.07);
+  },
+  stone:function(vol){ // urti dei blocchi, con freno anti-raffica
+    var t=now();
+    if(t-lastStoneAt<170)return;
+    lastStoneAt=t;
+    noiseHit(0.16,760,190,clamp(vol,0.04,0.3),'lowpass');
+    tone(92,48,0.16,'sine',clamp(vol*0.7,0.03,0.2));
+  },
+  /* Scontro dei Palmi: onda grave che parte dalle mani */
+  palmClash:function(){
+    noiseHit(0.1,5200,2100,0.3,'highpass');
+    noiseHit(0.62,1700,130,0.55,'bandpass',0,0.9,0.015);
+    tone(196,36,0.8,'sine',0.6);
+    tone(880,1318,0.4,'triangle',0.12,0.02);
+    tone(1760,2637,0.3,'sine',0.05,0.04);
+  }
 };
 
 /* ============ scena: villaggio all'ora dorata ============ */
@@ -814,6 +1124,7 @@ function stepPhysics(dt){
         if(!c.sleeping&&!c.held){c.vel.addScaledVector(_v1,jimp/c.mass);
           c.angVel.x+=(Math.random()-0.5)*Math.abs(rel)*0.35;c.angVel.z+=(Math.random()-0.5)*Math.abs(rel)*0.35;}
         wake(a);wake(c);
+        if(Math.abs(rel)>2.6)sfx.stone(Math.abs(rel)*0.045);
         if(a.frozen&&Math.abs(rel)>2.4)shatterBlock(a);
         if(c.frozen&&Math.abs(rel)>2.4)shatterBlock(c);
       }else{wake(a);wake(c);}
@@ -873,7 +1184,7 @@ function hitTarget(t,point){
     t.crystal.visible=false;t.glow.intensity=0;
     spawnParticles(t.group.position,0x7dd3fc,26,3.4,0.7,0.1);
     state.score++;$('scoreVal').textContent=state.score;
-    sfx.shatter();
+    sfx.crystal();
     toast('Cristallo colpito','Totale: '+state.score);
   }else{
     t.tipVel+=2.6;sfx.rumble();
@@ -1124,7 +1435,8 @@ function buildHand(side){ // side: 'Right' | 'Left'
     orb:orb,orbLight:orbLight,runes:runes,palmAnchor:palmAnchor,
     present:false,lastSeen:0,showAmt:0,fx:null,fy:null,
     gesture:'nessuna',stableGesture:'nessuna',
-    stableCount:0,gestureSince:0,prevGesture:'nessuna',
+    candidateGesture:'nessuna',candidateCount:0,candidateSince:0,openScore:0,
+    gestureSince:0,prevGesture:'nessuna',
     pos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),targetPos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),
     vel:new THREE.Vector3(),roll:0,targetRoll:0,pitch:0,targetPitch:0,
     quat:new THREE.Quaternion(),targetQuat:new THREE.Quaternion(),
@@ -1393,12 +1705,12 @@ function detonate(p,at){
   }else if(p.kind==='shuriken'){
     explodeAt(pos,0.95,1.5,0.15);
     spawnParticles(pos,0xe2e8f0,16,3.4,0.45,0.09);
-    sfx.zap();
+    sfx.shatter();
   }else if(p.kind==='meteora'){
     explodeAt(pos,3.6,5.2*p.power,0.55);
     spawnParticles(pos,0xff8a5c,80,6.5,1.1,0.18);
     spawnParticles(pos,0x8d8378,40,4.2,1.0,0.14);
-    sfx.boom(1);sfx.rumble();state.shake=Math.min(state.shake+0.3,0.5);
+    sfx.boom(1.15);sfx.debris();state.shake=Math.min(state.shake+0.3,0.5);
   }else{
     explodeAt(pos,p.explodeRadius,2.2+2.6*p.power,0.4);
     spawnParticles(pos,p.color,42,4.6,0.75,0.13);
@@ -1476,7 +1788,7 @@ function castWind(dirSign,hand){
     spawnParticles(new THREE.Vector3(from.x,from.y+(Math.random()-0.5)*0.7,from.z-0.4),
       0xbfe3ff,7,1.2,0.7,0.13,new THREE.Vector3(dirSign*6.5,0.4,-7));
   }
-  sfx.whoosh();
+  sfx.wind();
   checkTargetHit(center,2.6);
 }
 function castFreeze(hand){
@@ -1526,6 +1838,7 @@ function castBlade(hand){
     spawnParticles(new THREE.Vector3(x,y+(Math.random()-0.5)*0.24,TOWER_Z+0.6),
       0xcfe4ff,1,0.7,0.4,0.11,new THREE.Vector3(2.6,0,0));
   }
+  sfx.blade();
   strikeLightning(new THREE.Vector3(hand.aimPoint.x,y,TOWER_Z),0.7,0xcfe4ff);
 }
 function releaseTechnique(hand,spell){
@@ -1534,10 +1847,10 @@ function releaseTechnique(hand,spell){
   hand.chargeGlow=0;
   if(spell.id==='sfera'){
     launchProjectile(from,target,{kind:'sfera',color:0x7dd3fc,radius:0.2,speed:17,explodeRadius:2.5,power:1.15});
-    sfx.whoosh();
+    sfx.sferaCast();
   }else if(spell.id==='fuoco'){
     launchProjectile(from,target,{kind:'fuoco',color:0xff7b1c,radius:0.26,speed:13.5,arc:true,explodeRadius:3.1,power:1.2});
-    sfx.boom(0.4);
+    sfx.fireCast();
   }else if(spell.id==='lama'){
     castBlade(hand);
   }else if(spell.id==='muro'){
@@ -1548,7 +1861,7 @@ function releaseTechnique(hand,spell){
         setTimeout(function(){
           var t=new THREE.Vector3(hand.aimPoint.x+(Math.random()-0.5)*1.7,hand.aimPoint.y+(Math.random()-0.5)*1.5,TOWER_Z);
           launchProjectile(palmWorld(hand),t,{kind:'shuriken',color:0xe2e8f0,radius:0.14,speed:24,explodeRadius:0.95,spin:1});
-          sfx.zap();
+          sfx.shuriken();
         },i*115);
       })(i);
     }
@@ -1585,7 +1898,7 @@ function feedSeal(token,hand){
   var next=advanceSeal(state.sealProgress,spell.sequence,token);
   if(token!==expected){
     state.sealErrors++;
-    tone(190,140,0.16,'square',0.06);
+    sfx.sealError();
   }else{
     sfx.seal(state.sealProgress);
     if(hand)spawnParticles(palmWorld(hand),spell.color,10,1.4,0.5,0.09);
@@ -1714,6 +2027,7 @@ function onStableGesture(hand,gesture,prev){
   }
 }
 function releaseCharge(hand,spell){
+  stopChargeSound();
   var power=clamp(state.charge,0.08,1);
   var from=palmWorld(hand);
   var target=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z);
@@ -1721,12 +2035,12 @@ function releaseCharge(hand,spell){
     var sky=new THREE.Vector3(hand.aimPoint.x-2.5,13.5,TOWER_Z+2.5);
     launchProjectile(sky,target,{kind:'meteora',color:0xff8a5c,radius:0.34+power*0.22,
       speed:15+power*4,explodeRadius:3.2+power*1.2,power:0.6+power*0.8});
-    sfx.rumble();
+    sfx.meteorIncoming();
     toast('Meteora!','Carica '+Math.round(power*100)+'%');
   }else{
     launchProjectile(from,target,{kind:'esplosione',color:0xffd27a,radius:0.13+power*0.15,
       speed:17+power*7,arc:power<0.5,explodeRadius:1.5+power*1.5,power:power});
-    sfx.whoosh();
+    sfx.castBlast(power);
   }
   state.charge=0;state.charging=false;state.chargeHand=null;
   hands.Left.chargeGlow=0;hands.Right.chargeGlow=0;
@@ -1757,13 +2071,14 @@ function stepSpellLogic(dt){
         h.orb.material.color.set(spell.color);
         h.chargeGlow=0.25+state.charge*0.75;
       });
-      if(Math.random()<dt*7)tone(180+state.charge*420,240+state.charge*520,0.12,'sine',0.05);
+      startChargeSound(spell.id);updateChargeSound(state.charge);
     }else if(state.charging&&state.mode==='mouse'&&!mouse.down){
       releaseCharge(hands.Right,spell);
     }else if(state.charging){
       // carica che svanisce se apri senza gesto netto o perdi le mani
       state.charge=Math.max(0,state.charge-dt*0.35);
-      if(state.charge<=0){state.charging=false;hands.Left.chargeGlow=0;hands.Right.chargeGlow=0;}
+      updateChargeSound(state.charge);
+      if(state.charge<=0){state.charging=false;stopChargeSound();hands.Left.chargeGlow=0;hands.Right.chargeGlow=0;}
     }
   }
   if(spell.id==='fulmine'){
@@ -1928,7 +2243,10 @@ function stepClap(dt){
   while(clapHistory.length&&t-clapHistory[0].t>280)clapHistory.shift();
   if(d>0.27)clapArmed=true;
   if(!clapArmed||t<clapCooldownUntil)return;
-  if(L.gesture!=='aperta'||R.gesture!=='aperta')return; // un pugno non batte il cinque
+  var lOpen=L.gesture==='aperta'||L.stableGesture==='aperta';
+  var rOpen=R.gesture==='aperta'||R.stableGesture==='aperta';
+  if(!lOpen||!rOpen)return; // un pugno non batte il cinque
+  if(L.stableGesture==='pugno'||R.stableGesture==='pugno')return;
   if(L.palmNorm.x>R.palmNorm.x+0.06)return;             // mani incrociate: no
   if(Math.abs(dy)>0.2||d>0.16)return;
   var old=null,cameFrom=0;
@@ -2494,6 +2812,8 @@ function onHandResults(results){
       if(hands[side].stableGesture!=='nessuna'){
         hands[side].prevGesture=hands[side].stableGesture;
         hands[side].stableGesture='nessuna';hands[side].gesture='nessuna';
+        hands[side].candidateGesture='nessuna';hands[side].candidateCount=0;
+        hands[side].openScore=0;
       }
       // mano non vista: sparisce da schermo (stepHandVisual) e si
       // resetta; quando torna, ricompare dove la camera la rivede
@@ -2564,7 +2884,7 @@ function handOrientationFromLandmarks(hand,lm){
   return false;
 }
 function applyLandmarks(hand,lm){
-  var g=classifyGesture(lm);
+  var g=classifyGesture(lm,hand.stableGesture);
   var tNow=now(),gap=tNow-hand.lastSeen;
   hand.present=true;hand.lastSeen=tNow;hand.handSize=g.handSize||0.16;
   // coordinate specchiate: la destra vera sta a destra dello schermo.
@@ -2602,14 +2922,11 @@ function applyLandmarks(hand,lm){
     hand.fingers.forEach(function(f){f.curl=f.targetCurl;});
     hand.thumb.curl=hand.thumb.targetCurl;
   }
-  // gesto stabile: 3 risultati uguali di fila
-  if(g.name===hand.gesture)hand.stableCount++;
-  else{hand.gesture=g.name;hand.stableCount=1;}
-  if(hand.stableCount>=3&&g.name!==hand.stableGesture){
-    hand.prevGesture=hand.stableGesture;
-    hand.stableGesture=g.name;hand.gestureSince=now();
-    onStableGesture(hand,g.name,hand.prevGesture);
-  }
+  // gesto stabile: conferma breve anti-sfarfallio (vedi confirmGesture);
+  // l'apertura pugno->palmo scatta una volta sola, senza ritardo
+  hand.gesture=g.name;hand.openScore=g.openScore||0;
+  if(confirmGesture(hand,g.name,tNow))
+    onStableGesture(hand,hand.stableGesture,hand.prevGesture);
 }
 var CAM_CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
   [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
@@ -2665,14 +2982,20 @@ function drawPreviewFrame(){
   });
 }
 function updateHandStatus(){
-  var key=(hands.Left.present?hands.Left.stableGesture:'-')+'|'+
-          (hands.Right.present?hands.Right.stableGesture:'-');
+  // posa stabile letta + apertura dita: Nicholas vede cosa il gioco capisce
+  var key=(hands.Left.present?hands.Left.stableGesture+Math.round(hands.Left.openScore*20):'-')+'|'+
+          (hands.Right.present?hands.Right.stableGesture+Math.round(hands.Right.openScore*20):'-');
   if(key===updateHandStatus._key)return; // niente scritture DOM a ogni fotogramma
   updateHandStatus._key=key;
   $('dotL').className='dot'+(hands.Left.present?' ok':'');
   $('dotR').className='dot'+(hands.Right.present?' ok':'');
-  $('gestL').textContent=hands.Left.present?'· '+(GESTURE_LABEL[hands.Left.stableGesture]||''):'· non vista';
-  $('gestR').textContent=hands.Right.present?'· '+(GESTURE_LABEL[hands.Right.stableGesture]||''):'· non vista';
+  var gl=$('gestL'),gr=$('gestR');
+  gl.textContent=hands.Left.present?(GESTURE_LABEL[hands.Left.stableGesture]||'Posa incerta'):'non vista';
+  gr.textContent=hands.Right.present?(GESTURE_LABEL[hands.Right.stableGesture]||'Posa incerta'):'non vista';
+  gl.className='gestLabel'+(hands.Left.stableGesture==='aperta'?' open':'');
+  gr.className='gestLabel'+(hands.Right.stableGesture==='aperta'?' open':'');
+  $('openL').style.width=(hands.Left.present?Math.round(hands.Left.openScore*100):0)+'%';
+  $('openR').style.width=(hands.Right.present?Math.round(hands.Right.openScore*100):0)+'%';
 }
 function updateCalib(seen){
   if($('calibOverlay').classList.contains('hidden'))return;
@@ -2706,6 +3029,7 @@ function selectSpell(id,announce){
   state.charge=0;state.charging=false;
   state.sealProgress=0;state.sealErrors=0;state.sealAttempts=0;state.techniqueReady=false;
   if(telekinesis.block){telekinesis.block.held=false;telekinesis.block=null;}
+  stopChargeSound();stopTeleSound();
   hands.Left.chargeGlow=0;hands.Right.chargeGlow=0;
   var spell=spellById(id);
   $('spellName').textContent=spell.name;
@@ -2761,6 +3085,7 @@ function buildBook(){
   duo.appendChild(dc);
 }
 function toggleBook(open){
+  if(open){stopChargeSound();stopTeleSound();}
   state.bookOpen=open;
   if(open)buildBook();
   $('bookOverlay').classList.toggle('hidden',!open);
@@ -2829,8 +3154,14 @@ function initUI(){
   $('btnTower').addEventListener('click',function(){ensureAudio();buildTower();});
   $('btnClash').addEventListener('click',function(){ensureAudio();startPalmClashSim();});
   $('btnFull').addEventListener('click',toggleFullscreen);
+  $('btnSound').addEventListener('click',function(){
+    ensureAudio();setAudioOn(!state.audioOn);
+    toast(state.audioOn?'Suoni accesi':'Suoni spenti','Tasto M per cambiare');
+  });
   window.addEventListener('keydown',function(e){
     var k=e.key.toLowerCase();
+    if(k==='m'){ensureAudio();setAudioOn(!state.audioOn);
+      toast(state.audioOn?'Suoni accesi':'Suoni spenti','');return;}
     if(k==='b'){ensureAudio();toggleBook(!state.bookOpen);return;}
     if(k==='f'){toggleFullscreen();return;}
     if(k==='r'&&state.started){buildTower();return;}
