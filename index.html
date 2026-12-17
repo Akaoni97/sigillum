@@ -957,6 +957,7 @@ function stepParticles(dt){
 /* ============ mani 3D in prima persona ============
    Orientamento da mago che lancia in avanti: PALMO verso la torre (-Z),
    DORSO verso il giocatore (+Z), dita che si chiudono verso il palmo (-Z).
+   Assi locali del modello: +Y dita, +Z dorso, +X = Y x Z.
    Mano destra: pollice sul lato interno (-X). Sinistra speculare: +X.
    Le mani compaiono a schermo SOLO quando la webcam le vede davvero
    (in modalita mouse compare solo la destra, che segue il mouse). */
@@ -2516,24 +2517,45 @@ function onHandResults(results){
     }
   }
 }
-/* Orientamento del polso dai landmark, convenzione selfie: x com'e
-   (destra vera = x grande), y ribaltata in su, z MediaPipe ribaltata
-   verso il giocatore. Solo matematica sui landmark gia disponibili:
+/* Orientamento del polso dai landmark: base ortonormale ancorata a due
+   assi anatomici inequivocabili, nessun offset correttivo.
+   Landmark GREZZI (selfieMode spento, frame come esce dalla webcam:
+   la posizione infatti si specchia con 1-x e l'etichetta handedness si
+   scambia). Conversione in vettori mondo (+X destra schermo, +Y su,
+   +Z verso il giocatore):
+     X = -x        la destra del frame grezzo e la sinistra del giocatore
+     Y = -y * 0.75 y immagine in giu, ribaltata; 0.75 = aspetto 4:3
+     Z = +z        z MediaPipe negativa = verso la camera (schermo),
+                   quindi positiva = verso il giocatore
+   Assi anatomici dai landmark (gia in coordinate mondo):
+     F = polso(0) -> nocca medio(9)          direzione dita
+     A = nocca indice(5) -> nocca mignolo(17)
+     D = normale del DORSO = A x F per la destra, -(A x F) per la
+         sinistra (il pollice sta da parti opposte: e l'unico segno
+         che dipende dal lato, ed e anatomia, non un aggiustamento)
+   Assi locali del modello mano (buildHand): +Y dita, +Z dorso
+   (palmo -Z), +X = Y x Z (destra: indice->mignolo, pollice -X;
+   sinistra: mignolo->indice, pollice +X). La rotazione modello->mondo
+   e la base (X = F x D, Y = F, Z = D): palmo verso bersaglio/camera e
+   dita in su = identita, dorso al giocatore e pollice verso il centro;
+   palmo verso di se = palmo visibile dita in su; batti cinque = dorsi
+   verso l'esterno. Solo matematica sui landmark gia disponibili:
    acquisizione webcam, invii a MediaPipe, posizione e mira intatti. */
 function handOrientationFromLandmarks(hand,lm){
-  _lmP0.set(lm[0].x,-lm[0].y*0.75,-(lm[0].z||0));
-  _lmP5.set(lm[5].x,-lm[5].y*0.75,-(lm[5].z||0));
-  _lmP9.set(lm[9].x,-lm[9].y*0.75,-(lm[9].z||0));
-  _lmP17.set(lm[17].x,-lm[17].y*0.75,-(lm[17].z||0));
-  _lmS.subVectors(_lmP17,_lmP5);            // indice -> mignolo
-  _lmU.subVectors(_lmP9,_lmP0);             // polso -> dita
+  _lmP0.set(-lm[0].x,-lm[0].y*0.75,lm[0].z||0);
+  _lmP5.set(-lm[5].x,-lm[5].y*0.75,lm[5].z||0);
+  _lmP9.set(-lm[9].x,-lm[9].y*0.75,lm[9].z||0);
+  _lmP17.set(-lm[17].x,-lm[17].y*0.75,lm[17].z||0);
+  _lmU.subVectors(_lmP9,_lmP0);             // F: polso -> dita
+  _lmS.subVectors(_lmP17,_lmP5);            // A: indice -> mignolo
   if(_lmS.lengthSq()>0.00004&&_lmU.lengthSq()>0.00004){
-    _lmX.copy(_lmS);if(hand.side==='Left')_lmX.negate();
-    _lmX.normalize();_lmY.copy(_lmU).normalize();
-    _lmZ.crossVectors(_lmX,_lmY);
-    if(_lmZ.lengthSq()>0.0001){
+    _lmY.copy(_lmU).normalize();            // Y mondo = direzione dita
+    _lmZ.crossVectors(_lmS,_lmU);           // A x F
+    if(hand.side==='Left')_lmZ.negate();    // Z mondo = normale dorso
+    // guardia degenere: A quasi parallelo a F (mano di taglio estremo)
+    if(_lmZ.lengthSq()>_lmS.lengthSq()*_lmU.lengthSq()*0.0225){
       _lmZ.normalize();
-      _lmX.crossVectors(_lmY,_lmZ).normalize();
+      _lmX.crossVectors(_lmY,_lmZ).normalize(); // X = F x D
       _lmM.makeBasis(_lmX,_lmY,_lmZ);
       hand.targetQuat.setFromRotationMatrix(_lmM);
       return true;
@@ -2562,20 +2584,12 @@ function applyLandmarks(hand,lm){
   // la mira globale (camera) segue la mano che sta agendo
   var acting=g.name!=='nessuna'&&g.name!=='altra';
   if(acting||hand.side==='Right'){aim.x=hand.aimPoint.x;aim.y=hand.aimPoint.y;aim.z=TOWER_Z;}
-  // ORIENTAMENTO FEDELE DEL POLSO dai landmark gia disponibili:
-  // la x dei landmark arriva GIA in convenzione selfie (come la vede
-  // l'utente nell'anteprima specchiata: mano destra a destra, pollice
-  // verso il centro quando il palmo guarda la camera). NON specchiarla
-  // una seconda volta: era quella doppia specchiatura a girare le mani
-  // al contrario nel playtest del 17/12 (palmi veri alla camera, a
-  // schermo palmo verso il giocatore e pollici verso l'esterno).
-  // Qui la x si usa com'e, la y si ribalta in su, la profondita
-  // MediaPipe diventa z verso il giocatore. Base ortonormale: asse Y =
-  // polso->nocca medio (direzione dita), asse X = lato indice->mignolo
-  // (speculare per la sinistra, come il modello 3D), asse Z = dorso.
-  // Palmo verso la camera/torre -> a schermo il DORSO, pollice dal lato
-  // anatomico giusto; palmo verso di se -> a schermo il PALMO; batti
-  // cinque -> dorsi verso l'esterno. Roll, pitch e yaw insieme.
+  // ORIENTAMENTO FEDELE DEL POLSO dai landmark gia disponibili: base
+  // ancorata ad asse dita e normale dorso, derivazione completa in
+  // handOrientationFromLandmarks. Palmo verso la camera/torre -> a
+  // schermo il DORSO, dita in su, pollice verso il centro; palmo verso
+  // di se -> a schermo il PALMO; batti cinque -> dorsi verso l'esterno.
+  // Roll, pitch e yaw insieme, come il polso vero.
   handOrientationFromLandmarks(hand,lm);
   // dita vere: piega da landmark
   var curls=FINGERS.map(function(f){return fingerCurl(lm,f);});
