@@ -201,6 +201,7 @@
       <button class="hbtn" id="btnCam">Attiva webcam</button>
       <button class="hbtn" id="btnBook">Libro Magico (B)</button>
       <button class="hbtn" id="btnTower">Ricostruisci torre (R)</button>
+      <button class="hbtn" id="btnClash">Scontro dei Palmi (C)</button>
       <button class="hbtn" id="btnFull">Schermo intero (F)</button>
     </div>
   </div>
@@ -213,8 +214,11 @@
     <p>Palestra del mago su PC: due mani tracciate insieme dalla webcam, mani 3D in prima persona,
        Libro degli incantesimi, sigilli da comporre e una torre da demolire nel villaggio all'ora dorata.</p>
     <p>Alza la <b>mano destra vera</b>: nel gioco si muove la destra, col pollice dal lato giusto. Idem la sinistra.
-       Le mani compaiono a schermo <b>solo quando la webcam le vede</b>: nascondile e spariscono, come mani vere.
-       A schermo vedi il dorso, col palmo rivolto alla torre: è così che lanci.</p>
+       Le mani compaiono a schermo <b>solo quando la webcam le vede</b> e <b>ruotano coi tuoi polsi</b>:
+       mostra il palmo e vedrai il palmo, gira il polso e la mano gira con te.</p>
+    <p>La mano è il mirino: il <b>sigillo luminoso</b> sul bersaglio mostra esattamente dove colpirai,
+       e una scia puntinata unisce il palmo al punto di impatto. E se batti le <b>mani aperte una contro
+       l’altra</b> — batti cinque! — scateni lo <b>Scontro dei Palmi</b>, un’onda d’urto a due mani.</p>
     <button class="bigBtn" id="btnStartCam">Attiva la webcam e calibra le mani</button>
     <button class="ghostBtn" id="btnStartMouse">Prova col mouse, senza webcam</button>
     <p class="privacy">Le immagini della webcam sono elaborate solo in locale, nel tuo browser: nessun video viene inviato o salvato.
@@ -252,12 +256,18 @@
   <div class="panel plate" id="bookPanel">
     <h2>LIBRO MAGICO</h2>
     <div class="tag">Scegli l'incantesimo · tasti 1–6 · B per chiudere</div>
+    <p style="text-align:left;margin:0 0 4px"><b style="color:#ffd98a">La mira:</b> la mano è il mirino.
+       Il <b>sigillo luminoso</b> (oro mano destra, azzurro mano sinistra) segna il punto esatto di impatto
+       e la scia puntinata unisce il palmo al bersaglio: sposta la mano per spostare il sigillo.
+       Il bersaglio sotto mira si illumina. Ciò che vedi è ciò che colpirai.</p>
     <div class="bookSec">INCANTESIMI</div>
     <div class="cardGrid" id="gridBase"></div>
     <div class="bookSec">TECNICHE A SIGILLI</div>
     <p style="margin:0 0 10px">Componi la sequenza di sigilli con le mani, poi rilascia la tecnica col gesto finale.
        Tempo ed errori decidono la tua <b>maestria</b>.</p>
     <div class="cardGrid" id="gridSeals"></div>
+    <div class="bookSec">MOSSE A DUE MANI</div>
+    <div class="cardGrid" id="gridDuo"></div>
     <button class="ghostBtn" id="btnBookClose">Chiudi il Libro (B)</button>
   </div>
 </div>
@@ -456,7 +466,8 @@ var sfx={
   ready:function(){tone(660,990,0.25,'triangle',0.18);setTimeout(function(){tone(990,1320,0.3,'triangle',0.16);},110);},
   grab:function(){tone(300,520,0.14,'sine',0.12);},
   throwIt:function(){noiseHit(0.3,1200,0.18,'bandpass');},
-  rumble:function(){noiseHit(0.9,220,0.45);tone(55,30,0.9,'sine',0.35);}
+  rumble:function(){noiseHit(0.9,220,0.45);tone(55,30,0.9,'sine',0.35);},
+  palmClash:function(){noiseHit(0.45,1600,0.5,'bandpass');tone(210,48,0.55,'sine',0.5);tone(880,1320,0.28,'triangle',0.14);}
 };
 
 /* ============ scena: villaggio all'ora dorata ============ */
@@ -746,6 +757,11 @@ function shatterBlock(b){
   sfx.shatter();
 }
 var _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_q=new THREE.Quaternion();
+var _euler=new THREE.Euler();
+var _forearmAxis=new THREE.Vector3(0,-0.342,0.94).normalize();
+var _lmP0=new THREE.Vector3(),_lmP5=new THREE.Vector3(),_lmP9=new THREE.Vector3(),_lmP17=new THREE.Vector3();
+var _lmS=new THREE.Vector3(),_lmU=new THREE.Vector3(),_lmX=new THREE.Vector3(),_lmY=new THREE.Vector3(),_lmZ=new THREE.Vector3();
+var _lmM=new THREE.Matrix4();
 function stepPhysics(dt){
   var i,j,b;
   for(i=0;i<blocks.length;i++){
@@ -970,7 +986,13 @@ function buildHand(side){ // side: 'Right' | 'Left'
   // +Z nel mondo), il -Z locale e il lato dorsale. Cosi polso, braccio,
   // polsino e manica restano attaccati e concentrici, senza anelli liberi.
   var forearm=new THREE.Group();
-  forearm.position.set(0,-0.04,0.03);forearm.rotation.x=1.92;wrist.add(forearm);
+  forearm.position.set(0,-0.04,0.03);forearm.rotation.x=1.92;
+  // avambraccio ancorato al root, NON al polso: il polso ruota libero
+  // (pronazione vera, palmo incluso) e la manica lo segue torcendosi sul
+  // proprio asse come un braccio vero; se stesse nel gruppo polso,
+  // mostrando il palmo la manica bucherebbe la mano in avanti
+  root.add(forearm);
+  var forearmBase=forearm.quaternion.clone();
   var wristBridge=capsule(0.104,0.14,skin);wristBridge.position.y=0.06;forearm.add(wristBridge);
   var armMesh=capsule(0.114,0.44,skin);armMesh.position.y=0.32;forearm.add(armMesh);
   var sleeve=new THREE.Mesh(new THREE.CylinderGeometry(0.205,0.15,0.54,16,1,true),robe);
@@ -1104,6 +1126,9 @@ function buildHand(side){ // side: 'Right' | 'Left'
     stableCount:0,gestureSince:0,prevGesture:'nessuna',
     pos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),targetPos:new THREE.Vector3(s*1.5*clamp(camera.aspect/1.55,0.42,1),1.85,4.45),
     vel:new THREE.Vector3(),roll:0,targetRoll:0,pitch:0,targetPitch:0,
+    quat:new THREE.Quaternion(),targetQuat:new THREE.Quaternion(),
+    forearm:forearm,forearmBase:forearmBase,
+    aimPoint:new THREE.Vector3(s*1.2,3.2,TOWER_Z),
     palmNorm:{x:0.5+s*0.22,y:0.62},handSize:0.16,
     chargeGlow:0,swipeCooldownUntil:0,holdLatch:false
   };
@@ -1128,7 +1153,7 @@ function handDesiredVisible(hand){
   // piccolo ponte anti-sfarfallio per i fotogrammi persi). Mouse: solo
   // la destra, che e il cursore; la sinistra resta fuori scena.
   if(state.mode==='camera')return state.trackingOn&&(now()-hand.lastSeen<420);
-  return state.started&&hand.side==='Right';
+  return state.started&&(hand.side==='Right'||!!clapSim);
 }
 function stepHandVisual(hand,dt,t){
   var want=handDesiredVisible(hand)?1:0;
@@ -1146,9 +1171,16 @@ function stepHandVisual(hand,dt,t){
   hand.pos.lerp(_v1,clamp(k,0,1));
   hand.root.position.copy(hand.pos);
   hand.root.position.y-=(1-ease)*0.32;
-  hand.roll=lerp(hand.roll,hand.targetRoll,clamp(k,0,1));
-  hand.pitch=lerp(hand.pitch,hand.targetPitch,clamp(k,0,1));
-  hand.wrist.rotation.set(hand.pitch,0,hand.roll);
+  // orientamento fedele del polso: slerp rapido verso la posa vera
+  // ricavata dai landmark (roll/pitch/yaw insieme, palmo incluso)
+  var qk=1-Math.exp(-dt*20);
+  hand.quat.slerp(hand.targetQuat,qk);
+  hand.wrist.quaternion.copy(hand.quat);
+  // manica: si torce sul proprio asse seguendo la pronazione del polso
+  _v1.set(0,0,1).applyQuaternion(hand.quat); // direzione del dorso
+  var twist=Math.atan2(_v1.x,_v1.z)*0.85;
+  _q.setFromAxisAngle(_forearmAxis,twist).multiply(hand.forearmBase);
+  hand.forearm.quaternion.slerp(_q,qk);
   // dita articolate: si chiudono VERSO IL PALMO (-Z, verso la torre)
   var fk=1-Math.pow(0.000001,dt);
   hand.fingers.forEach(function(f){
@@ -1190,24 +1222,138 @@ function palmWorld(hand,out){return hand.palmAnchor.getWorldPosition(out||new TH
 
 /* ============ proiettili ed effetti ============ */
 var projectiles=[];
-var aimRing=null;
-function buildAimRing(){
-  aimRing=new THREE.Group();
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.018,8,36),
-    new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:.9}));
-  aimRing.add(ring);
-  var dot=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),
-    new THREE.MeshBasicMaterial({color:0xffe9b0}));
-  aimRing.add(dot);
-  for(var i=0;i<4;i++){
-    var tick=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.14,0.03),
-      new THREE.MeshBasicMaterial({color:0xffd98a}));
-    var a=i*Math.PI/2;
-    tick.position.set(Math.cos(a)*0.42,Math.sin(a)*0.42,0);tick.rotation.z=a+Math.PI/2;
-    aimRing.add(tick);
-  }
-  aimRing.position.set(aim.x,aim.y,aim.z+0.9);
-  scene.add(aimRing);
+/* ============ mira leggibile: sigillo sul punto di impatto ============
+   La mano e il mirino: il punto mirato nasce dalla posizione della mano
+   sullo schermo, il proiettile parte dal palmo verso quel punto, e il
+   sigillo luminoso segna il primo contatto previsto lungo quella stessa
+   traiettoria. Cio che vedi e cio che colpisci. Oro = mano destra,
+   azzurro = mano sinistra: un indicatore per mano che puo sparare. */
+var aimGuides={Left:null,Right:null};
+function buildAimGuides(){
+  [['Right',0xffd98a],['Left',0x7dd3fc]].forEach(function(cfg){
+    var side=cfg[0],color=cfg[1];
+    function basic(op){return new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:op,depthTest:false});}
+    var marker=new THREE.Group();
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.03,8,40),basic(0.95));
+    marker.add(ring);
+    var outer=new THREE.Mesh(new THREE.TorusGeometry(0.54,0.014,8,40),basic(0.55));
+    marker.add(outer);
+    var dot=new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8),basic(1));
+    marker.add(dot);
+    for(var i=0;i<4;i++){
+      var tick=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.16,0.035),basic(0.9));
+      var a=i*Math.PI/2+Math.PI/4;
+      tick.position.set(Math.cos(a)*0.58,Math.sin(a)*0.58,0);tick.rotation.z=a+Math.PI/2;
+      marker.add(tick);
+    }
+    marker.traverse(function(o){o.renderOrder=20;});
+    marker.visible=false;scene.add(marker);
+    var lineGeo=new THREE.BufferGeometry();
+    lineGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
+    var line=new THREE.Line(lineGeo,new THREE.LineDashedMaterial({color:color,
+      dashSize:0.22,gapSize:0.15,transparent:true,opacity:0.16,depthTest:false,
+      blending:THREE.AdditiveBlending}));
+    line.renderOrder=19;line.frustumCulled=false;line.visible=false;scene.add(line);
+    var dots=[];
+    for(var d=0;d<6;d++){
+      var dm=new THREE.Mesh(new THREE.SphereGeometry(0.037,8,6),
+        new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.3,depthTest:false,
+          blending:THREE.AdditiveBlending}));
+      dm.renderOrder=19;dm.visible=false;scene.add(dm);dots.push(dm);
+    }
+    aimGuides[side]={marker:marker,ring:ring,outer:outer,line:line,dots:dots,color:color,hl:null};
+  });
+}
+function clearHighlight(g){
+  if(!g.hl)return;
+  var h=g.hl;g.hl=null;
+  try{
+    if(h.kind==='block'&&!h.obj.dead){h.obj.mesh.material.emissive.setHex(h.prevE);
+      h.obj.mesh.material.emissiveIntensity=h.prevI;}
+    else if(h.kind==='crystal'){h.obj.crystal.material.emissiveIntensity=h.prevI;}
+    else if(h.kind==='mannequin'&&h.obj.core){h.obj.core.material.emissiveIntensity=h.prevI;}
+  }catch(e){}
+}
+var _segA=new THREE.Vector3(),_segB=new THREE.Vector3(),_segD=new THREE.Vector3(),
+    _segP=new THREE.Vector3(),_segC=new THREE.Vector3();
+function stepAimGuides(dt,t){
+  ['Left','Right'].forEach(function(side){
+    var hand=hands[side],g=aimGuides[side];
+    if(!hand||!g)return;
+    var show=state.started&&!state.bookOpen&&!clapSim&&hand.showAmt>0.35&&
+      (state.mode==='camera'?hand.present:side==='Right');
+    g.marker.visible=show;g.line.visible=show;
+    g.dots.forEach(function(d){d.visible=show;});
+    if(!show){clearHighlight(g);return;}
+    var palm=palmWorld(hand,_segA);
+    // fine traiettoria: oltre il piano della torre, stessa direzione del tiro
+    _segB.copy(hand.aimPoint);
+    var dz=_segB.z-palm.z;
+    if(dz<-0.5)_segB.addScaledVector(_segD.subVectors(_segB,palm),((TOWER_Z-3.5)-palm.z)/dz-1);
+    // primo contatto previsto lungo la traiettoria palmo -> punto mirato
+    var bestT=2,bestKind=null,bestObj=null,bestPoint=null;
+    function consider(kind,obj,center,thresh){
+      _segD.subVectors(_segB,palm);
+      var len2=_segD.lengthSq();if(len2<0.0001)return;
+      var tt=clamp(_segP.subVectors(center,palm).dot(_segD)/len2,0,1);
+      _segP.copy(palm).addScaledVector(_segD,tt);
+      if(_segP.distanceTo(center)<thresh&&tt<bestT){
+        bestT=tt;bestKind=kind;bestObj=obj;bestPoint=_segP.clone();
+      }
+    }
+    blocks.forEach(function(b){if(!b.dead)consider('block',b,b.mesh.position,b.r*0.82+0.17);});
+    targets.forEach(function(tg){
+      if(tg.kind==='crystal'&&tg.alive)consider('crystal',tg,tg.group.position,0.78);
+      else if(tg.kind==='mannequin')consider('mannequin',tg,
+        _segC.set(tg.group.position.x,1.5,tg.group.position.z),1.1);
+    });
+    var markPos=bestPoint||_segP.set(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z+0.55);
+    if(bestPoint)markPos.addScaledVector(_segD.subVectors(palm,markPos).normalize(),0.1);
+    g.marker.position.copy(markPos);
+    g.marker.lookAt(camera.position);
+    var glow=clamp(hand.chargeGlow+
+      ((state.charging&&state.chargeHand===hand)?0.65:0)+
+      (state.techniqueReady?0.45:0),0,1);
+    var ms=(bestObj?1.38:1.12)+Math.sin(t*5+(side==='Left'?2:0))*0.05+glow*0.35;
+    g.marker.scale.set(ms,ms,ms);
+    g.ring.rotation.z+=dt*(1.4+glow*3);
+    g.outer.rotation.z-=dt*(0.9+glow*2);
+    // il bersaglio sotto mira si illumina
+    if(!bestObj||!g.hl||g.hl.obj!==bestObj){
+      clearHighlight(g);
+      if(bestObj){
+        if(bestKind==='block')g.hl={kind:bestKind,obj:bestObj,
+          prevE:bestObj.mesh.material.emissive.getHex(),
+          prevI:bestObj.mesh.material.emissiveIntensity};
+        else if(bestKind==='crystal')g.hl={kind:bestKind,obj:bestObj,
+          prevI:bestObj.crystal.material.emissiveIntensity};
+        else g.hl={kind:bestKind,obj:bestObj,
+          prevI:bestObj.core?bestObj.core.material.emissiveIntensity:1.6};
+      }
+    }
+    if(g.hl){
+      var pulse=0.4+Math.sin(t*7)*0.18+glow*0.3;
+      if(g.hl.kind==='block'&&!g.hl.obj.dead){
+        g.hl.obj.mesh.material.emissive.setHex(g.color);
+        g.hl.obj.mesh.material.emissiveIntensity=pulse;
+      }else if(g.hl.kind==='crystal')g.hl.obj.crystal.material.emissiveIntensity=1.5+pulse;
+      else if(g.hl.kind==='mannequin'&&g.hl.obj.core)
+        g.hl.obj.core.material.emissiveIntensity=2+pulse*1.6;
+    }
+    // scia puntinata palmo -> sigillo, si accende in carica
+    var arr=g.line.geometry.attributes.position.array;
+    arr[0]=palm.x;arr[1]=palm.y;arr[2]=palm.z;
+    arr[3]=markPos.x;arr[4]=markPos.y;arr[5]=markPos.z;
+    g.line.geometry.attributes.position.needsUpdate=true;
+    g.line.computeLineDistances();
+    g.line.material.opacity=0.2+glow*0.5;
+    g.dots.forEach(function(d,i){
+      var f=(i/6+t*(0.35+glow*0.9))%1;
+      d.position.lerpVectors(palm,markPos,f);
+      var ds=0.7+glow*0.9;d.scale.set(ds,ds,ds);
+      d.material.opacity=0.26+glow*0.6;
+    });
+  });
 }
 function launchProjectile(from,target,opts){
   opts=opts||{};
@@ -1315,7 +1461,7 @@ function stepBolts(dt){
   }
 }
 function castWind(dirSign,hand){
-  var center=new THREE.Vector3(aim.x,aim.y,TOWER_Z);
+  var center=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z);
   blocks.forEach(function(b){
     var d=b.mesh.position.distanceTo(center);
     if(d<4.6){
@@ -1332,8 +1478,8 @@ function castWind(dirSign,hand){
   sfx.whoosh();
   checkTargetHit(center,2.6);
 }
-function castFreeze(){
-  var center=new THREE.Vector3(aim.x,aim.y,TOWER_Z);
+function castFreeze(hand){
+  var center=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z);
   var n=0;
   blocks.forEach(function(b){
     if(b.mesh.position.distanceTo(center)<2.15){
@@ -1351,8 +1497,8 @@ function castFreeze(){
   sfx.freeze();
   toast('Blocchi congelati',n>0?n+' blocchi fragili: colpiscili ora':'Nessun blocco nella mira');
 }
-function castEarthWall(){
-  var baseX=clamp(aim.x,-2.6,2.6),z=TOWER_Z+2.6;
+function castEarthWall(hand){
+  var baseX=clamp(hand.aimPoint.x,-2.6,2.6),z=TOWER_Z+2.6;
   for(var row=0;row<3;row++){
     for(var col=-2;col<=2;col++){
       var b=addBlock(baseX+col*0.78+(row%2)*0.3,-0.4+row*0.62,z+(Math.random()-0.5)*0.08,
@@ -1366,24 +1512,24 @@ function castEarthWall(){
 }
 function castBlade(hand){
   // taglio orizzontale alla quota mirata: spacca la fila
-  var y=aim.y;
+  var y=hand.aimPoint.y;
   blocks.forEach(function(b){
     if(Math.abs(b.mesh.position.y-y)<0.75&&Math.abs(b.mesh.position.z-TOWER_Z)<1.7){
-      var dir=b.mesh.position.x>=aim.x?1:-1;
+      var dir=b.mesh.position.x>=hand.aimPoint.x?1:-1;
       applyImpulse(b,new THREE.Vector3(dir*2.6*b.mass,1.5*b.mass,-1.6*b.mass),b.mesh.position.clone());
       if(b.frozen)shatterBlock(b);
     }
   });
   for(var i=0;i<26;i++){
-    var x=aim.x-2.6+i*0.2;
+    var x=hand.aimPoint.x-2.6+i*0.2;
     spawnParticles(new THREE.Vector3(x,y+(Math.random()-0.5)*0.24,TOWER_Z+0.6),
       0xcfe4ff,1,0.7,0.4,0.11,new THREE.Vector3(2.6,0,0));
   }
-  strikeLightning(new THREE.Vector3(aim.x,y,TOWER_Z),0.7,0xcfe4ff);
+  strikeLightning(new THREE.Vector3(hand.aimPoint.x,y,TOWER_Z),0.7,0xcfe4ff);
 }
 function releaseTechnique(hand,spell){
   var from=palmWorld(hand);
-  var target=new THREE.Vector3(aim.x,aim.y,TOWER_Z);
+  var target=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z);
   hand.chargeGlow=0;
   if(spell.id==='sfera'){
     launchProjectile(from,target,{kind:'sfera',color:0x7dd3fc,radius:0.2,speed:17,explodeRadius:2.5,power:1.15});
@@ -1394,12 +1540,12 @@ function releaseTechnique(hand,spell){
   }else if(spell.id==='lama'){
     castBlade(hand);
   }else if(spell.id==='muro'){
-    castEarthWall();
+    castEarthWall(hand);
   }else if(spell.id==='shuriken'){
     for(var i=0;i<5;i++){
       (function(i){
         setTimeout(function(){
-          var t=new THREE.Vector3(aim.x+(Math.random()-0.5)*1.7,aim.y+(Math.random()-0.5)*1.5,TOWER_Z);
+          var t=new THREE.Vector3(hand.aimPoint.x+(Math.random()-0.5)*1.7,hand.aimPoint.y+(Math.random()-0.5)*1.5,TOWER_Z);
           launchProjectile(palmWorld(hand),t,{kind:'shuriken',color:0xe2e8f0,radius:0.14,speed:24,explodeRadius:0.95,spin:1});
           sfx.zap();
         },i*115);
@@ -1501,7 +1647,7 @@ function simulateSeal(token){
 }
 /* --- telecinesi --- */
 function teleGrab(hand){
-  var center=new THREE.Vector3(aim.x,aim.y,TOWER_Z);
+  var center=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z);
   var best=null,bestD=2.3;
   blocks.forEach(function(b){
     var d=b.mesh.position.distanceTo(center);
@@ -1521,7 +1667,7 @@ function teleRelease(hand){
   var throwVel=new THREE.Vector3(hand.vel.x*1.15,Math.max(hand.vel.y*0.9,0.6),-7.5);
   // se la mano è quasi ferma (mouse), lancia verso la mira
   if(hand.vel.length()<1.2){
-    var to=new THREE.Vector3(aim.x,aim.y+0.4,TOWER_Z).sub(b.mesh.position).normalize();
+    var to=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y+0.4,TOWER_Z).sub(b.mesh.position).normalize();
     throwVel=to.multiplyScalar(10.5);throwVel.y+=2.2;
   }
   b.vel.copy(throwVel);
@@ -1534,7 +1680,7 @@ function stepTelekinesis(dt){
   var b=telekinesis.block,hand=telekinesis.hand;
   if(!b||!hand)return;
   // il blocco segue la mano proiettata sul piano della torre, sollevato in aria
-  var target=new THREE.Vector3(aim.x,Math.max(aim.y,0.7),TOWER_Z+1.1);
+  var target=new THREE.Vector3(hand.aimPoint.x,Math.max(hand.aimPoint.y,0.7),TOWER_Z+1.1);
   var prev=b.mesh.position.clone();
   b.mesh.position.lerp(target,1-Math.pow(0.00001,dt));
   b.vel.copy(b.mesh.position).sub(prev).divideScalar(Math.max(dt,0.001));
@@ -1569,9 +1715,9 @@ function onStableGesture(hand,gesture,prev){
 function releaseCharge(hand,spell){
   var power=clamp(state.charge,0.08,1);
   var from=palmWorld(hand);
-  var target=new THREE.Vector3(aim.x,aim.y,TOWER_Z);
+  var target=new THREE.Vector3(hand.aimPoint.x,hand.aimPoint.y,TOWER_Z);
   if(spell.id==='meteora'){
-    var sky=new THREE.Vector3(aim.x-2.5,13.5,TOWER_Z+2.5);
+    var sky=new THREE.Vector3(hand.aimPoint.x-2.5,13.5,TOWER_Z+2.5);
     launchProjectile(sky,target,{kind:'meteora',color:0xff8a5c,radius:0.34+power*0.22,
       speed:15+power*4,explodeRadius:3.2+power*1.2,power:0.6+power*0.8});
     sfx.rumble();
@@ -1623,7 +1769,7 @@ function stepSpellLogic(dt){
     handList.forEach(function(h){
       if(h.present&&h.stableGesture==='due-dita'&&t-h.gestureSince>320&&!h.holdLatch&&t>state.cooldownUntil){
         h.holdLatch=true;state.cooldownUntil=t+750;
-        strikeLightning(new THREE.Vector3(aim.x,aim.y,TOWER_Z),1);
+        strikeLightning(new THREE.Vector3(h.aimPoint.x,h.aimPoint.y,TOWER_Z),1);
         h.orb.material.color.set(spell.color);h.chargeGlow=0.9;
         setTimeout(function(){h.chargeGlow=0;},240);
       }
@@ -1634,7 +1780,7 @@ function stepSpellLogic(dt){
     handList.forEach(function(h){
       if(h.present&&h.stableGesture==='aperta'&&t-h.gestureSince>620&&!h.holdLatch&&t>state.cooldownUntil){
         h.holdLatch=true;state.cooldownUntil=t+1100;
-        castFreeze();
+        castFreeze(h);
       }
       if(h.stableGesture!=='aperta')h.holdLatch=false;
     });
@@ -1651,17 +1797,172 @@ function stepSpellLogic(dt){
   if(pct!==stepSpellLogic._pct){stepSpellLogic._pct=pct;$('chargeBar').style.width=pct+'%';}
 }
 
+/* ============ SCONTRO DEI PALMI (batti cinque) ============
+   Entrambe le mani aperte, palmi uno contro l'altro, che si scontrano:
+   onda d'urto che viaggia dallo scontro alla torre e spinge blocchi,
+   manichini e cristalli. Anti-falso-positivo: mani aperte, avvicinamento
+   veloce da lontano, palmi rivolti l'uno verso l'altro (dorsi opposti),
+   mani non incrociate; poi cooldown e riarmo solo dopo essersi
+   allontanate. Col mouse: tasto C o pulsante dedicato. */
+var clapSim=null,clapArmed=true,clapCooldownUntil=0,clapHistory=[];
+var shockwaves=[];
+function castPalmClash(fromWorld,aimCenter){
+  var to=new THREE.Vector3(clamp(aimCenter.x,-5.2,5.2),
+    clamp(aimCenter.y,0.6,6.9),TOWER_Z);
+  var group=new THREE.Group();
+  var ring1=new THREE.Mesh(new THREE.TorusGeometry(1,0.045,10,48),
+    new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:0.95,
+      depthTest:false,blending:THREE.AdditiveBlending}));
+  var ring2=new THREE.Mesh(new THREE.TorusGeometry(0.72,0.03,10,44),
+    new THREE.MeshBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0.9,
+      depthTest:false,blending:THREE.AdditiveBlending}));
+  group.add(ring1);group.add(ring2);
+  group.traverse(function(o){o.renderOrder=18;});
+  group.position.copy(fromWorld);group.scale.set(0.35,0.35,0.35);
+  scene.add(group);
+  shockwaves.push({group:group,from:fromWorld.clone(),to:to,t:0,dur:0.42,applied:false});
+  spawnParticles(fromWorld,0xffd98a,30,3.2,0.55,0.12);
+  spawnParticles(fromWorld,0x7dd3fc,22,2.4,0.5,0.1);
+  sfx.palmClash();
+  state.shake=Math.min(state.shake+0.16,0.4);
+  [hands.Left,hands.Right].forEach(function(h){
+    if(!state.techniqueReady){h.orb.material.color.set(0xffd98a);h.chargeGlow=1;
+      setTimeout(function(){if(!state.charging)h.chargeGlow=0;},320);}
+  });
+  toast('Scontro dei Palmi!','Onda d’urto a due mani · battile ancora per ripeterla');
+}
+function clashImpact(center){
+  explodeAt(center,4.3,4.6,0.3);
+  blocks.forEach(function(b){
+    var d=b.mesh.position.distanceTo(center);
+    if(d<4.3&&!b.dead){
+      var fall=1-d/4.3;
+      applyImpulse(b,new THREE.Vector3(0,0.5*fall*b.mass,-2.4*fall*b.mass),
+        b.mesh.position.clone());
+    }
+  });
+  targets.forEach(function(tg){
+    if(tg.kind==='crystal'&&tg.alive&&tg.group.position.distanceTo(center)<3.6)
+      hitTarget(tg,center);
+    else if(tg.kind==='mannequin'&&
+      Math.hypot(tg.group.position.x-center.x,tg.group.position.z-center.z)<3.9)
+      hitTarget(tg,center);
+  });
+  spawnParticles(center,0xffd98a,52,5.6,0.85,0.14);
+  spawnParticles(center,0x7dd3fc,34,4.2,0.75,0.11);
+  sfx.boom(1);sfx.rumble();
+  state.shake=Math.min(state.shake+0.22,0.5);
+}
+function stepShockwaves(dt){
+  for(var i=shockwaves.length-1;i>=0;i--){
+    var w=shockwaves[i];w.t+=dt;
+    var k=clamp(w.t/w.dur,0,1),ease=1-Math.pow(1-k,3);
+    w.group.position.lerpVectors(w.from,w.to,ease);
+    var sc=0.35+ease*3.3;
+    if(w.applied)sc=3.65+(w.t-w.dur)*3.2;
+    w.group.scale.set(sc,sc,sc);
+    var fade=w.applied?clamp(1-(w.t-w.dur)/0.38,0,1):1;
+    w.group.children.forEach(function(ch){ch.material.opacity=0.92*fade;});
+    if(Math.random()<0.85)
+      spawnParticles(w.group.position,0xffd98a,2,0.5,0.4,0.1);
+    if(k>=1&&!w.applied){w.applied=true;clashImpact(w.to);}
+    if(w.applied&&w.t-w.dur>0.4){
+      scene.remove(w.group);shockwaves.splice(i,1);
+    }
+  }
+}
+function startPalmClashSim(){
+  if(!state.started||state.bookOpen||clapSim)return;
+  ensureAudio();
+  if(state.mode!=='mouse'){
+    toast('Scontro dei Palmi','Mani aperte, palmi uno contro l’altro: battile insieme, batti cinque!');
+    return;
+  }
+  var rh=hands.Right,lh=hands.Left;
+  clapSim={t:0,fired:false,
+    cx:clamp(rh.targetPos.x*0.55,-0.9,0.9),
+    cy:clamp(rh.targetPos.y,1.2,3.1),
+    aim:rh.aimPoint.clone()};
+  lh.present=true;lh.lastSeen=now();
+  lh.palmNorm.x=1-rh.palmNorm.x;lh.palmNorm.y=rh.palmNorm.y;
+  updateHandAim(lh);
+  poseHand(rh,'aperta');poseHand(lh,'aperta');
+}
+function stepClap(dt){
+  if(clapSim){
+    var rh=hands.Right,lh=hands.Left,s=clapSim;
+    s.t+=dt;
+    var offset;
+    if(s.t<0.3){
+      var k1=s.t/0.3;offset=1.05-(1.05-0.17)*(k1*k1);
+      rh.targetQuat.setFromEuler(_euler.set(0,1.45,0));   // palmo verso sinistra
+      lh.targetQuat.setFromEuler(_euler.set(0,-1.45,0));  // palmo verso destra
+    }else{
+      if(!s.fired){
+        s.fired=true;
+        castPalmClash(new THREE.Vector3(s.cx,s.cy,4.3),s.aim);
+        rh.targetQuat.identity();lh.targetQuat.identity();
+      }
+      var k2=clamp((s.t-0.3)/0.36,0,1);
+      offset=0.17+(0.98-0.17)*(1-Math.pow(1-k2,2));
+    }
+    rh.targetPos.set(s.cx+offset,s.cy,4.35);
+    lh.targetPos.set(s.cx-offset,s.cy,4.35);
+    rh.present=true;lh.present=true;
+    rh.lastSeen=now();lh.lastSeen=now();
+    if(s.t>0.72){
+      clapSim=null;lh.present=false;
+      poseHand(lh,'riposo');poseHand(rh,'riposo');
+    }
+    return;
+  }
+  if(state.mode!=='camera'||!state.started||state.bookOpen){clapHistory=[];return;}
+  var L=hands.Left,R=hands.Right,t=now();
+  if(!L.present||!R.present||t-L.lastSeen>300||t-R.lastSeen>300){
+    clapHistory=[];return;
+  }
+  var dx=R.palmNorm.x-L.palmNorm.x,dy=R.palmNorm.y-L.palmNorm.y;
+  var d=Math.sqrt(dx*dx+dy*dy*1.32);
+  clapHistory.push({t:t,d:d});
+  while(clapHistory.length&&t-clapHistory[0].t>280)clapHistory.shift();
+  if(d>0.27)clapArmed=true;
+  if(!clapArmed||t<clapCooldownUntil)return;
+  if(L.gesture!=='aperta'||R.gesture!=='aperta')return; // un pugno non batte il cinque
+  if(L.palmNorm.x>R.palmNorm.x+0.06)return;             // mani incrociate: no
+  if(Math.abs(dy)>0.2||d>0.16)return;
+  var old=null,cameFrom=0;
+  clapHistory.forEach(function(h){
+    cameFrom=Math.max(cameFrom,h.d);
+    if(t-h.t>=130&&(!old||h.t>old.t))old=h;
+  });
+  if(!old||cameFrom<0.25)return;                       // devono arrivare da lontano
+  var closing=(old.d-d)/Math.max((t-old.t)/1000,0.001);
+  if(closing<0.5)return;                               // avvicinamento lento: no
+  _v1.set(0,0,1).applyQuaternion(L.quat);              // direzione dorso sinistra
+  _v2.set(0,0,1).applyQuaternion(R.quat);              // direzione dorso destra
+  if(_v1.dot(_v2)>0.65)return;                         // palmi non uno contro l'altro
+  clapArmed=false;clapCooldownUntil=t+1500;clapHistory=[];
+  var from=palmWorld(L).add(palmWorld(R)).multiplyScalar(0.5);
+  var aimCenter=new THREE.Vector3(
+    (L.aimPoint.x+R.aimPoint.x)/2,(L.aimPoint.y+R.aimPoint.y)/2,TOWER_Z);
+  castPalmClash(from,aimCenter);
+}
+
 /* ============ mira e fallback mouse ============ */
 var mouse={x:0.5,y:0.45,down:false,downAt:0,velX:0,lastX:0.5};
-function setAimFromNorm(nx,ny){
-  // nx,ny normalizzati schermo (0..1, y dall'alto) -> raggio sul piano torre
+function aimFromNorm(nx,ny,out){
+  // nx,ny normalizzati schermo (0..1, y dall'alto) -> raggio sul piano torre:
+  // la mano e il mirino, il sigillo luminoso segna questo punto
   var ndcX=nx*2-1,ndcY=-(ny*2-1);
   var vec=new THREE.Vector3(ndcX,ndcY,0.5).unproject(camera);
   var dir=vec.sub(camera.position).normalize();
   var dist=(TOWER_Z-camera.position.z)/dir.z;
   var p=camera.position.clone().addScaledVector(dir,dist);
-  aim.x=clamp(p.x,-6.4,6.4);aim.y=clamp(p.y,0.35,7.6);aim.z=TOWER_Z;
+  out.x=clamp(p.x,-6.4,6.4);out.y=clamp(p.y,0.35,7.6);out.z=TOWER_Z;
+  return out;
 }
+function setAimFromNorm(nx,ny){aimFromNorm(nx,ny,aim);}
+function updateHandAim(hand){aimFromNorm(hand.palmNorm.x,hand.palmNorm.y,hand.aimPoint);}
 function handTargetFromNorm(hand,nx,ny){
   // mano in prima persona: segue la posizione sullo schermo
   var s=hand.side==='Right'?1:-1;
@@ -1680,11 +1981,16 @@ function initMouse(){
     var nx=e.clientX/window.innerWidth,ny=e.clientY/window.innerHeight;
     mouse.velX=(nx-mouse.lastX)*60;mouse.lastX=nx;
     mouse.x=nx;mouse.y=ny;
+    if(clapSim)return; // durante lo Scontro simulato le mani le muove lui
     setAimFromNorm(nx,ny);
     var rh=hands.Right,lh=hands.Left;
     rh.present=true;rh.lastSeen=now();
     handTargetFromNorm(rh,nx,ny);
+    updateHandAim(rh);
     rh.targetRoll=clamp(-mouse.velX*0.06,-0.5,0.5);
+    rh.targetPitch=clamp((ny-0.55)*0.4,-0.26,0.32);
+    rh.targetQuat.setFromEuler(_euler.set(rh.targetPitch,
+      clamp(-mouse.velX*0.025,-0.4,0.4),rh.targetRoll));
     // col mouse esiste solo la mano destra: la sinistra resta nascosta
     lh.present=false;
     if(!mouse.down&&!state.techniqueReady)poseHand(rh,state.selectedSpell==='telecinesi'?'aperta':'riposo');
@@ -1692,7 +1998,7 @@ function initMouse(){
   el.addEventListener('pointerdown',function(e){
     ensureAudio();
     if(!state.started||state.bookOpen)return;
-    if(state.mode!=='mouse')return;
+    if(state.mode!=='mouse'||clapSim)return;
     mouse.down=true;mouse.downAt=now();
     var spell=spellById(state.selectedSpell);
     var rh=hands.Right;
@@ -1702,8 +2008,8 @@ function initMouse(){
       else toast('Componi i sigilli','Tasti A S D G H, poi clicca per rilasciare');
       return;
     }
-    if(spell.id==='fulmine'){strikeLightning(new THREE.Vector3(aim.x,aim.y,TOWER_Z),1);poseHand(rh,'due-dita');}
-    else if(spell.id==='ghiaccio'){castFreeze();poseHand(rh,'aperta');}
+    if(spell.id==='fulmine'){strikeLightning(new THREE.Vector3(rh.aimPoint.x,rh.aimPoint.y,TOWER_Z),1);poseHand(rh,'due-dita');}
+    else if(spell.id==='ghiaccio'){castFreeze(rh);poseHand(rh,'aperta');}
     else if(spell.id==='vento'){poseHand(rh,'aperta');}
     else if(spell.id==='telecinesi'){poseHand(rh,'pinch');if(!telekinesis.block)teleGrab(rh);}
     else poseHand(rh,'pugno'); // esplosione / meteora: carica finché tieni
@@ -2192,7 +2498,7 @@ function onHandResults(results){
       // resetta; quando torna, ricompare dove la camera la rivede
       poseHand(hands[side],'riposo');
       hands[side].fx=null;hands[side].fy=null;
-      hands[side].targetRoll=0;hands[side].targetPitch=0;
+      hands[side].targetQuat.identity();
     }
   });
   drawCamPreview(results);
@@ -2227,16 +2533,34 @@ function applyLandmarks(hand,lm){
   }
   var mx=hand.fx,my=hand.fy;
   handTargetFromNorm(hand,mx,my);
-  // la mira segue la mano che sta agendo (o la destra se entrambe ferme)
+  updateHandAim(hand);
+  // la mira globale (camera) segue la mano che sta agendo
   var acting=g.name!=='nessuna'&&g.name!=='altra';
-  if(acting||hand.side==='Right')setAimFromNorm(mx,my);
-  // roll dal vettore polso -> nocca medio (coordinate specchiate):
-  // mano inclinata a destra sullo schermo = rotazione negativa in scena
-  var dx=(1-lm[9].x)-(1-lm[0].x),dy=lm[9].y-lm[0].y;
-  hand.targetRoll=clamp(-Math.atan2(dx,-dy),-1.1,1.1);
-  // inclinazione contenuta: il dorso resta sempre rivolto al giocatore,
-  // il palmo non si scopre mai verso la camera del gioco
-  hand.targetPitch=clamp((my-0.55)*0.4,-0.26,0.32);
+  if(acting||hand.side==='Right'){aim.x=hand.aimPoint.x;aim.y=hand.aimPoint.y;aim.z=TOWER_Z;}
+  // ORIENTAMENTO FEDELE DEL POLSO dai landmark gia disponibili:
+  // base ortonormale della mano vera in coordinate specchiate (x
+  // specchiata, y in su, z verso il giocatore dalla profondita MediaPipe).
+  // Asse Y = polso->nocca medio (direzione dita), asse X = lato
+  // indice->mignolo (speculare per la sinistra, come il modello 3D),
+  // asse Z = dorso. Roll, pitch e yaw insieme: se mostri il palmo vedi
+  // il palmo, se giri il polso la mano a schermo gira con te.
+  _lmP0.set(1-lm[0].x,-lm[0].y*0.75,-(lm[0].z||0));
+  _lmP5.set(1-lm[5].x,-lm[5].y*0.75,-(lm[5].z||0));
+  _lmP9.set(1-lm[9].x,-lm[9].y*0.75,-(lm[9].z||0));
+  _lmP17.set(1-lm[17].x,-lm[17].y*0.75,-(lm[17].z||0));
+  _lmS.subVectors(_lmP17,_lmP5);            // indice -> mignolo
+  _lmU.subVectors(_lmP9,_lmP0);             // polso -> dita
+  if(_lmS.lengthSq()>0.00004&&_lmU.lengthSq()>0.00004){
+    _lmX.copy(_lmS);if(hand.side==='Left')_lmX.negate();
+    _lmX.normalize();_lmY.copy(_lmU).normalize();
+    _lmZ.crossVectors(_lmX,_lmY);
+    if(_lmZ.lengthSq()>0.0001){
+      _lmZ.normalize();
+      _lmX.crossVectors(_lmY,_lmZ).normalize();
+      _lmM.makeBasis(_lmX,_lmY,_lmZ);
+      hand.targetQuat.setFromRotationMatrix(_lmM);
+    }
+  }
   // dita vere: piega da landmark
   var curls=FINGERS.map(function(f){return fingerCurl(lm,f);});
   if(g.name==='pinch'){curls[0]=Math.max(curls[0],0.42);}
@@ -2244,7 +2568,7 @@ function applyLandmarks(hand,lm){
   if(gap>700){
     // ricompare dove la camera la rivede, senza volare dal vecchio posto
     hand.pos.copy(hand.targetPos);
-    hand.roll=hand.targetRoll;hand.pitch=hand.targetPitch;
+    hand.quat.copy(hand.targetQuat);
     hand.fingers.forEach(function(f){f.curl=f.targetCurl;});
     hand.thumb.curl=hand.thumb.targetCurl;
   }
@@ -2391,6 +2715,20 @@ function buildBook(){
     });
     (spell.kind==='base'?base:seals).appendChild(card);
   });
+  var duo=$('gridDuo');duo.innerHTML='';
+  var dc=document.createElement('button');
+  dc.className='card';
+  dc.innerHTML='<h3 style="color:#ffd98a">'+
+    svgIcon('<path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11m0-5.5v-1a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v6m0-4.5a1.5 1.5 0 0 1 3 0V13a7 7 0 0 1-7 7h-.6A7 7 0 0 1 6 16.4L4.4 12A1.6 1.6 0 0 1 7.4 10L8 12z"/>')+
+    'Scontro dei Palmi<span class="key">C</span></h3>'+
+    '<div class="gesture">Entrambe le mani aperte, palmi uno contro l’altro: battile insieme — batti cinque!</div>'+
+    '<div class="effect">Onda d’urto a due mani dallo scontro alla torre: spinge blocchi, '+
+    'manichini e cristalli intorno al punto mirato. Sempre disponibile, con qualsiasi incantesimo scelto.</div>'+
+    '<div class="mastery">Senza webcam: tasto C o pulsante «Scontro dei Palmi» · clicca qui per provarla col mouse</div>';
+  dc.addEventListener('click',function(){
+    ensureAudio();toggleBook(false);startPalmClashSim();
+  });
+  duo.appendChild(dc);
 }
 function toggleBook(open){
   state.bookOpen=open;
@@ -2410,13 +2748,13 @@ function enterGym(mode){
   if(mode==='mouse'){
     $('camWrap').classList.remove('on');
     $('handStatus').classList.remove('on');
-    toast('Modalità mouse','Muovi la mano col mouse · B Libro · 1–6 incantesimi · R torre · F schermo intero');
+    toast('Modalità mouse','Il sigillo luminoso è dove colpirai · C Scontro dei Palmi · B Libro · 1–6 incantesimi');
   }else{
     // ingresso in partita: camera e video non si toccano proprio
     $('camWrap').classList.toggle('on',state.previewOn);
     $('handStatus').classList.add('on');
     startPump();
-    toast('Palestra del Mago','Mostra una mano alla webcam: compare. Nascondila: sparisce · B Libro');
+    toast('Palestra del Mago','Il sigillo luminoso mostra dove colpirai · gira i polsi: la mano è la tua · batti le mani aperte: Scontro dei Palmi');
   }
 }
 function initUI(){
@@ -2459,12 +2797,14 @@ function initUI(){
   $('btnBook').addEventListener('click',function(){ensureAudio();toggleBook(!state.bookOpen);});
   $('btnBookClose').addEventListener('click',function(){toggleBook(false);});
   $('btnTower').addEventListener('click',function(){ensureAudio();buildTower();});
+  $('btnClash').addEventListener('click',function(){ensureAudio();startPalmClashSim();});
   $('btnFull').addEventListener('click',toggleFullscreen);
   window.addEventListener('keydown',function(e){
     var k=e.key.toLowerCase();
     if(k==='b'){ensureAudio();toggleBook(!state.bookOpen);return;}
     if(k==='f'){toggleFullscreen();return;}
     if(k==='r'&&state.started){buildTower();return;}
+    if(k==='c'&&state.started&&!state.bookOpen){startPalmClashSim();return;}
     if(k==='v'){
       state.previewOn=!state.previewOn;
       $('camWrap').classList.toggle('on',state.previewOn&&state.cameraOn&&state.mode==='camera');
@@ -2517,14 +2857,11 @@ function animate(){
     stepTargets(dt,t);
     stepTelekinesis(dt);
     stepSpellLogic(dt);
+    stepClap(dt);
     stepHandVisual(hands.Left,dt,t);
     stepHandVisual(hands.Right,dt,t);
-    if(aimRing){
-      aimRing.position.set(aim.x,aim.y,aim.z+0.95);
-      aimRing.rotation.z+=dt*1.6;
-      var pulse=1+Math.sin(t*4)*0.08;aimRing.scale.set(pulse,pulse,1);
-      aimRing.visible=state.started&&!state.bookOpen;
-    }
+    stepShockwaves(dt);
+    stepAimGuides(dt,t);
     lanternLights.forEach(function(l,i){l.intensity=0.8+Math.sin(t*7+i*2.3)*0.14;});
     // camera: leggero respiro + shake da esplosioni
     state.shake=Math.max(0,state.shake-dt*0.9);
@@ -2575,13 +2912,14 @@ hands.Right=buildHand('Right');
 hands.Left.root.visible=false;hands.Right.root.visible=false;
 buildTower();
 buildTargets();
-buildAimRing();
+buildAimGuides();
 buildSealPad();
 buildBook();
 initMouse();
 initUI();
 selectSpell('esplosione',false);
 setAimFromNorm(0.5,0.42);
+updateHandAim(hands.Left);updateHandAim(hands.Right);
 animate();
 })();
 </script>

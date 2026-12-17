@@ -11,6 +11,9 @@ Registro di coordinamento per chi lavora alla repo (Nicholas, Kael, Claude, Code
 5. Nessuna pubblicazione, release o post social senza il «pubblica» esplicito di Nicholas, ogni volta.
 6. Mai dichiarare verificato ciò che non è stato provato: segnare NOT VERIFIED / MANUAL TEST REQUIRED. Il giudizio vero è il playtest di Nicholas su PC con webcam.
 7. Niente asset esterni senza l'ok di Nicholas (licenza e stile verificati prima).
+8. SIGILLUM è il progetto personale di Nicholas: ispirato da riferimenti visti, ma identità propria (due mani vere, sigilli in sequenza, maestria, villaggio ora dorata). Niente copie di incantesimi, nomi o ambientazioni altrui. Per ora niente lancio/promozione online: il sito serve a Nicholas per giocare e testare.
+9. Pipeline camera/tracciamento collaudata (60 FPS gioco, 25–30 FPS mani, ~17 ms sul PC di Nicholas): non toccarla senza motivo forte e playtest immediato. Le regressioni del 17/12 sono nate da lì.
+10. Squadra: Kael, Claude e Codex alla pari quando liberi; Nicholas direttore. Codex non disponibile fino al 19/12/2026.
 
 ## Lavori
 
@@ -21,4 +24,5 @@ Registro di coordinamento per chi lavora alla repo (Nicholas, Kael, Claude, Code
 | Kael | Correzione verso mano (dorso inequivocabile, manica su asse polso) + FPS mani (tolto freno invii) | FATTO 2026-12-17 | Regressione: webcam nera all'avvio (richiesta 60 fps), Nicholas non entrava in partita |
 | Kael | Riparazione webcam nera: 640×480@30, controllo anti-nero con riprove automatiche, anteprima calibrazione, ingresso con una mano | FATTO 2026-12-17 | Regressione: entrando in partita il video si congelava sul fotogramma |
 | Kael | Riparazione anti-freeze: un solo elemento video calibrazione→partita, niente pause, guardiano che riavvia tracciamento/webcam | FATTO 2026-12-17 | Regressione: freeze dopo ~2 s in partita (spostamento video + guardiano) |
-| Kael | Ritorno alla pipeline semplice della prima versione funzionante, toppe rimosse, dorso mano mantenuto | FATTO 2026-12-17, playtest pendente | Pubblicato su ok di Nicholas; verifica attesa: video scorrevole oltre i 2 s, dorso, FPS |
+| Kael | Ritorno alla pipeline semplice della prima versione funzionante, toppe rimosse, dorso mano mantenuto | FATTO 2026-12-17 | Playtest Nicholas ok: 60 FPS gioco, 25–30 FPS mani, ~17 ms sparando palline veloci |
+| Kael | Rotazione polsi fedele + Scontro dei Palmi (batti cinque) + mira/bersaglio leggibile | FATTO 2026-12-17, playtest pendente | Pipeline camera intoccata (diff verificato); pubblicato su ok di Nicholas; verifica attesa: polsi, batti cinque vero, mira, FPS vs 60/25–30/17 |
