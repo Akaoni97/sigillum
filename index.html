@@ -2516,6 +2516,31 @@ function onHandResults(results){
     }
   }
 }
+/* Orientamento del polso dai landmark, convenzione selfie: x com'e
+   (destra vera = x grande), y ribaltata in su, z MediaPipe ribaltata
+   verso il giocatore. Solo matematica sui landmark gia disponibili:
+   acquisizione webcam, invii a MediaPipe, posizione e mira intatti. */
+function handOrientationFromLandmarks(hand,lm){
+  _lmP0.set(lm[0].x,-lm[0].y*0.75,-(lm[0].z||0));
+  _lmP5.set(lm[5].x,-lm[5].y*0.75,-(lm[5].z||0));
+  _lmP9.set(lm[9].x,-lm[9].y*0.75,-(lm[9].z||0));
+  _lmP17.set(lm[17].x,-lm[17].y*0.75,-(lm[17].z||0));
+  _lmS.subVectors(_lmP17,_lmP5);            // indice -> mignolo
+  _lmU.subVectors(_lmP9,_lmP0);             // polso -> dita
+  if(_lmS.lengthSq()>0.00004&&_lmU.lengthSq()>0.00004){
+    _lmX.copy(_lmS);if(hand.side==='Left')_lmX.negate();
+    _lmX.normalize();_lmY.copy(_lmU).normalize();
+    _lmZ.crossVectors(_lmX,_lmY);
+    if(_lmZ.lengthSq()>0.0001){
+      _lmZ.normalize();
+      _lmX.crossVectors(_lmY,_lmZ).normalize();
+      _lmM.makeBasis(_lmX,_lmY,_lmZ);
+      hand.targetQuat.setFromRotationMatrix(_lmM);
+      return true;
+    }
+  }
+  return false;
+}
 function applyLandmarks(hand,lm){
   var g=classifyGesture(lm);
   var tNow=now(),gap=tNow-hand.lastSeen;
@@ -2538,29 +2563,20 @@ function applyLandmarks(hand,lm){
   var acting=g.name!=='nessuna'&&g.name!=='altra';
   if(acting||hand.side==='Right'){aim.x=hand.aimPoint.x;aim.y=hand.aimPoint.y;aim.z=TOWER_Z;}
   // ORIENTAMENTO FEDELE DEL POLSO dai landmark gia disponibili:
-  // base ortonormale della mano vera in coordinate specchiate (x
-  // specchiata, y in su, z verso il giocatore dalla profondita MediaPipe).
-  // Asse Y = polso->nocca medio (direzione dita), asse X = lato
-  // indice->mignolo (speculare per la sinistra, come il modello 3D),
-  // asse Z = dorso. Roll, pitch e yaw insieme: se mostri il palmo vedi
-  // il palmo, se giri il polso la mano a schermo gira con te.
-  _lmP0.set(1-lm[0].x,-lm[0].y*0.75,-(lm[0].z||0));
-  _lmP5.set(1-lm[5].x,-lm[5].y*0.75,-(lm[5].z||0));
-  _lmP9.set(1-lm[9].x,-lm[9].y*0.75,-(lm[9].z||0));
-  _lmP17.set(1-lm[17].x,-lm[17].y*0.75,-(lm[17].z||0));
-  _lmS.subVectors(_lmP17,_lmP5);            // indice -> mignolo
-  _lmU.subVectors(_lmP9,_lmP0);             // polso -> dita
-  if(_lmS.lengthSq()>0.00004&&_lmU.lengthSq()>0.00004){
-    _lmX.copy(_lmS);if(hand.side==='Left')_lmX.negate();
-    _lmX.normalize();_lmY.copy(_lmU).normalize();
-    _lmZ.crossVectors(_lmX,_lmY);
-    if(_lmZ.lengthSq()>0.0001){
-      _lmZ.normalize();
-      _lmX.crossVectors(_lmY,_lmZ).normalize();
-      _lmM.makeBasis(_lmX,_lmY,_lmZ);
-      hand.targetQuat.setFromRotationMatrix(_lmM);
-    }
-  }
+  // la x dei landmark arriva GIA in convenzione selfie (come la vede
+  // l'utente nell'anteprima specchiata: mano destra a destra, pollice
+  // verso il centro quando il palmo guarda la camera). NON specchiarla
+  // una seconda volta: era quella doppia specchiatura a girare le mani
+  // al contrario nel playtest del 17/12 (palmi veri alla camera, a
+  // schermo palmo verso il giocatore e pollici verso l'esterno).
+  // Qui la x si usa com'e, la y si ribalta in su, la profondita
+  // MediaPipe diventa z verso il giocatore. Base ortonormale: asse Y =
+  // polso->nocca medio (direzione dita), asse X = lato indice->mignolo
+  // (speculare per la sinistra, come il modello 3D), asse Z = dorso.
+  // Palmo verso la camera/torre -> a schermo il DORSO, pollice dal lato
+  // anatomico giusto; palmo verso di se -> a schermo il PALMO; batti
+  // cinque -> dorsi verso l'esterno. Roll, pitch e yaw insieme.
+  handOrientationFromLandmarks(hand,lm);
   // dita vere: piega da landmark
   var curls=FINGERS.map(function(f){return fingerCurl(lm,f);});
   if(g.name==='pinch'){curls[0]=Math.max(curls[0],0.42);}
